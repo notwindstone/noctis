@@ -10,5 +10,12 @@
   "tabWidth": 2,
   "trailingComma": "all",
   "useTabs": false,
-  "ignorePatterns": [".agents/", ".claude/", ".freebuff/", "apps/client/ios/Sources/Noctis/public/"]
+  "ignorePatterns": [
+    ".agents/",
+    ".claude/",
+    "**/*.md",
+    "**/*.markdown",
+    "apps/client/ios/Sources/Noctis/public/",
+    "apps/client/ios/Sources/Noctis/capacitor.config.json"
+  ]
 }

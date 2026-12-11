@@ -1,0 +1,6 @@
+[tools]
+bun = "latest"
+node = "22"
+java = "21"
+rust = "stable"
+"cargo:cargo-xwin" = { version = "latest", os = ["linux"] }
