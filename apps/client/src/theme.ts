@@ -60,7 +60,7 @@ export const activeHue = computed(() => {
 })
 
 const systemDark = ref(
-  typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : true,
+  typeof window === 'undefined' ? true : window.matchMedia('(prefers-color-scheme: dark)').matches,
 )
 
 export const isDark = computed(() =>
@@ -152,10 +152,11 @@ function toHexByte(linear: number): string {
 
 type Scheme = Record<string, string>
 
+const colorError = (tone: number, chroma: number) => oklchHex(tone, chroma, 25)
+
 function schemeFor(seedHue: number, dark: boolean): Scheme {
   const seed = (tone: number, chroma: number) => oklchHex(tone, chroma, seedHue)
   const tertiary = (tone: number, chroma: number) => oklchHex(tone, chroma, (seedHue + 55) % 360)
-  const error = (tone: number, chroma: number) => oklchHex(tone, chroma, 25)
   const neutral = (tone: number, chroma: number) => oklchHex(tone, chroma, seedHue)
 
   if (dark) {
@@ -173,10 +174,10 @@ function schemeFor(seedHue: number, dark: boolean): Scheme {
       onTertiary: tertiary(20, 0.04),
       tertiaryContainer: tertiary(30, 0.06),
       onTertiaryContainer: tertiary(90, 0.04),
-      error: error(80, 0.12),
-      onError: error(20, 0.06),
-      errorContainer: error(30, 0.1),
-      onErrorContainer: error(90, 0.05),
+      colorError: colorError(80, 0.12),
+      onError: colorError(20, 0.06),
+      errorContainer: colorError(30, 0.1),
+      onErrorContainer: colorError(90, 0.05),
       background: neutral(6, 0.006),
       onBackground: neutral(90, 0.01),
       surface: neutral(6, 0.006),
@@ -213,10 +214,10 @@ function schemeFor(seedHue: number, dark: boolean): Scheme {
     onTertiary: tertiary(100, 0.01),
     tertiaryContainer: tertiary(90, 0.045),
     onTertiaryContainer: tertiary(10, 0.05),
-    error: error(40, 0.17),
-    onError: error(100, 0.01),
-    errorContainer: error(90, 0.06),
-    onErrorContainer: error(10, 0.08),
+    colorError: colorError(40, 0.17),
+    onError: colorError(100, 0.01),
+    errorContainer: colorError(90, 0.06),
+    onErrorContainer: colorError(10, 0.08),
     background: neutral(98, 0.004),
     onBackground: neutral(10, 0.01),
     surface: neutral(98, 0.004),
@@ -314,7 +315,7 @@ export function rgbToOklch(r: number, g: number, b: number): { lightness: number
 export function hexToHue(hex: string): number | null {
   const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
   if (!match) return null
-  const value = parseInt(match[1], 16)
+  const value = Number.parseInt(match[1], 16)
   return rgbToOklch((value >> 16) & 255, (value >> 8) & 255, value & 255).hue
 }
 

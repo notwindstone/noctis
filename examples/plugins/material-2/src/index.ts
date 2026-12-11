@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { ref, watch, type WatchStopHandle } from 'vue'
 import materialCss from './material.css?raw'
+import type { Theme, ThemesApi } from '../../themes/src/types'
 import type { PluginScope } from './host'
 
 const ROOT_CLASS = 'm2'
@@ -123,7 +124,7 @@ export default function materialTwo({ Plugin, Noctis }: PluginScope) {
       style = document.createElement('style')
       style.dataset.plugin = Plugin.id
       style.textContent = materialCss
-      document.head.appendChild(style)
+      document.head.append(style)
     }
 
     root.classList.add(ROOT_CLASS)
@@ -223,8 +224,29 @@ export default function materialTwo({ Plugin, Noctis }: PluginScope) {
     },
   ]
 
-  Plugin.subscribe('lifecycle::disable', detach)
-  Plugin.subscribe('lifecycle::dirty-enable', attach)
-  attach()
-  Plugin.log('Material 2 is on. Pick a palette in Settings → Material 2.')
+  // Themes decides when this is on, so several theme plugins can stay enabled.
+  // Looked up on every call: updating the Themes plugin replaces `Noctis.themes`.
+  const themes = {
+    register: (theme: Theme) => (Noctis as unknown as { themes: ThemesApi }).themes.register(theme),
+    unregister: (id: string) => (Noctis as unknown as { themes: ThemesApi }).themes.unregister(id),
+  }
+  const theme: Theme = {
+    id: Plugin.id,
+    name: 'Material 2',
+    description: 'Material Design 2 (2014)',
+    section: SECTION.id,
+    get preview() {
+      const colors = PALETTES[palette.value] ?? PALETTES[DEFAULT_PALETTE]
+      return isDark.value
+        ? { background: '#121212', surface: '#1e1e1e', accent: colors.dark.primary, text: '#ffffff' }
+        : { background: '#fafafa', surface: '#ffffff', accent: colors.light.primary, text: '#212121' }
+    },
+    apply: attach,
+    remove: detach,
+  }
+
+  Plugin.subscribe('lifecycle::disable', () => themes.unregister(theme.id))
+  Plugin.subscribe('lifecycle::dirty-enable', () => themes.register(theme))
+  themes.register(theme)
+  Plugin.log('Material 2 is available in Settings → Themes.')
 }

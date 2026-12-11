@@ -64,14 +64,15 @@ const items = (body: Raw, key?: string) => ((key ? body.data?.[key] : body.data)
 export async function tidalSearch(query: string, type: string): Promise<Item[]> {
   const q = encodeURIComponent(query)
   if (type === 'song') return items(await call<Raw>('hifi', `/search/?s=${q}`)).map((item) => toTidalSong(item))
-  if (type === 'album') return items(await call<Raw>('hifi', `/search/?al=${q}`), 'albums').map(toTidalAlbum)
-  if (type === 'artist') return items(await call<Raw>('hifi', `/search/?a=${q}`), 'artists').map(toTidalArtist)
+  if (type === 'album') return items(await call<Raw>('hifi', `/search/?al=${q}`), 'albums').map((album) => toTidalAlbum(album))
+  if (type === 'artist') return items(await call<Raw>('hifi', `/search/?a=${q}`), 'artists').map((artist) => toTidalArtist(artist))
   return []
 }
 
+const settle = <T>(promise: Promise<T[]>) => promise.catch(() => [] as T[])
+
 /** "All": songs, albums and artists, searched side by side (each kind is its own request). */
 export async function tidalSearchAll(query: string): Promise<{ songs: Song[]; albums: Album[]; artists: Artist[] }> {
-  const settle = <T>(promise: Promise<T[]>) => promise.catch(() => [] as T[])
   const [songs, albums, artists] = await Promise.all([
     settle(tidalSearch(query, 'song') as Promise<Song[]>),
     settle(tidalSearch(query, 'album') as Promise<Album[]>),
@@ -81,7 +82,8 @@ export async function tidalSearchAll(query: string): Promise<{ songs: Song[]; al
 }
 
 export async function tidalAlbum(id: string): Promise<CollectionPage> {
-  const data = (await call<Raw>('hifi', `/album/?id=${after(id, 'tidal-album')}`)).data ?? {}
+  const response = await call<Raw>('hifi', `/album/?id=${after(id, 'tidal-album')}`)
+  const data = response.data ?? {}
   const album = toTidalAlbum(data)
   return {
     id,
@@ -98,13 +100,14 @@ export async function tidalAlbum(id: string): Promise<CollectionPage> {
   }
 }
 
+const section = (sectionId: string, title: string, list: Item[], layout: 'list' | 'carousel' = 'carousel') => (list.length > 0 ? [{ id: sectionId, title, items: list, layout }] : [])
+
 export async function tidalArtist(id: string): Promise<ArtistPage> {
   const artist = after(id, 'tidal-artist')
   const [profile, discography] = await Promise.all([call<Raw>('hifi', `/artist/?id=${artist}`), call<Raw>('hifi', `/artist/?f=${artist}&skip_tracks=true`).catch(() => null)])
   const info = profile.artist ?? {}
-  const albums = ((discography?.albums?.items ?? []) as Raw[]).map(toTidalAlbum)
+  const albums = ((discography?.albums?.items ?? []) as Raw[]).map((album) => toTidalAlbum(album))
   const top = ((discography?.tracks?.items ?? discography?.tracks ?? []) as Raw[]).filter((item) => item?.id).map((item) => toTidalSong(item))
-  const section = (sectionId: string, title: string, list: Item[], layout: 'list' | 'carousel' = 'carousel') => (list.length ? [{ id: sectionId, title, items: list, layout }] : [])
   return {
     id,
     name: info.name,

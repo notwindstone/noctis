@@ -25,11 +25,11 @@ const emit = defineEmits<{ click: []; 'update:modelValue': [value: boolean] }>()
 
 function activate() {
   if (props.disabled) return
-  if (props.modelValue !== undefined) {
+  if (props.modelValue === undefined) {
+    haptic('tap')
+  } else {
     haptic(props.modelValue ? 'toggleOff' : 'toggleOn')
     emit('update:modelValue', !props.modelValue)
-  } else {
-    haptic('tap')
   }
   emit('click')
 }

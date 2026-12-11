@@ -126,8 +126,13 @@ export const isNative = Capacitor.isNativePlatform()
 export const hasNoctisPlugin = isNative && Capacitor.isPluginAvailable('Noctis')
 
 /** Which app this is, for plugins' "platforms" (metadata.json). Desktop means the Tauri app. */
-export const platform: PluginPlatform =
-  Capacitor.getPlatform() === 'android' ? 'android' : Capacitor.getPlatform() === 'ios' ? 'ios' : '__TAURI_INTERNALS__' in window ? 'desktop' : 'web'
+export const platform: PluginPlatform = detectPlatform()
+
+function detectPlatform(): PluginPlatform {
+  const nativePlatform = Capacitor.getPlatform()
+  if (nativePlatform === 'android' || nativePlatform === 'ios') return nativePlatform
+  return '__TAURI_INTERNALS__' in window ? 'desktop' : 'web'
+}
 
 /**
  * The Tauri app: a webview like the browser's, but with requests that skip CORS

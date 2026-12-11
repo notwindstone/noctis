@@ -13,7 +13,7 @@ import type { ServiceDefinition } from '../services/types'
 import { serverPlaylistItem } from '../playlists'
 import { handshake, serverKind, serverRequest, serverStatus, serverUrl } from '../server'
 import { serverAccount } from './account'
-import { canUseServer, coverUrl, credentials, restUrl, streamUrl, subsonic, type SubsonicPayload } from './client'
+import { canUseServer, coverUrl, credentials, streamUrl, subsonic, type SubsonicPayload } from './client'
 
 /**
  * The connected server as a Noctis service: home, search, albums, artists, playlists,
@@ -67,7 +67,7 @@ function toArtist(artist: SubsonicPayload): Artist {
     source: SERVICE_ID,
     id: artist.id,
     name: artist.name,
-    subtitle: artist.albumCount !== undefined ? `${artist.albumCount} ${artist.albumCount === 1 ? 'album' : 'albums'}` : undefined,
+    subtitle: artist.albumCount === undefined ? undefined : `${artist.albumCount} ${artist.albumCount === 1 ? 'album' : 'albums'}`,
     thumbnail: coverUrl(artist.coverArt),
   }
 }
@@ -160,7 +160,8 @@ async function serverStream(song: Song, path: string, efficient: boolean, source
   let bitRate = source?.bitRate
   let size = source?.size
   if (!source) {
-    const child = (await subsonic('getSong', { id: song.id })).song as SubsonicPayload
+    const reply = await subsonic('getSong', { id: song.id })
+    const child = reply.song as SubsonicPayload
     contentType = child.contentType
     bitRate = child.bitRate
     size = child.size
@@ -171,7 +172,7 @@ async function serverStream(song: Song, path: string, efficient: boolean, source
     bitrate: (bitRate ?? 0) * 1000,
     // A transcoded stream (maxBitRate) has a different size than the file.
     contentLength: maxBitRate ? undefined : (size ?? undefined),
-    expiresAt: Date.now() + 365 * 24 * 3600_000,
+    expiresAt: Date.now() + 365 * 24 * 3_600_000,
     fetchUrl: url.href,
   }
 }
@@ -217,9 +218,9 @@ async function serverOptions(song: Song): Promise<PlaybackOption[]> {
         label: services[own]?.name ?? source.name,
         description: installed
           ? 'With your own account'
-          : plugin && !findPlugin(plugin)
+          : (plugin && !findPlugin(plugin)
             ? `Needs the "${plugin}" plugin${source.install ? ' (the server has it)' : ''}`
-            : `Turn on ${source.name} to play from it`,
+            : `Turn on ${source.name} to play from it`),
         available: installed,
         target: `own:${own}`,
         group: 'own',
@@ -296,6 +297,8 @@ async function playWithOwnService(song: Song, sources: ServerSource[], efficient
 
 /* ---------------- The service ---------------- */
 
+const albumsInList = (body: SubsonicPayload | null) => list<SubsonicPayload>(body?.albumList2?.album).map((album) => toAlbum(album))
+
 const service: ServiceDefinition = {
   get name() {
     return handshake.value?.server.name ?? 'Server'
@@ -311,14 +314,13 @@ const service: ServiceDefinition = {
         subsonic('getAlbumList2', { type: 'random', size: 16 }),
         subsonic('getAlbumList2', { type: 'starred', size: 16 }).catch(() => null),
       ])
-      const albums = (body: SubsonicPayload | null) => list<SubsonicPayload>(body?.albumList2?.album).map(toAlbum)
       return {
         sections: [
           ...section('for-you', 'For you', forYou, 'quick-picks'),
-          ...section('recent', 'Recently played', albums(recent)),
-          ...section('starred', 'Starred', albums(starred)),
-          ...section('newest', 'Recently added', albums(newest)),
-          ...section('random', 'Discover', albums(random)),
+          ...section('recent', 'Recently played', albumsInList(recent)),
+          ...section('starred', 'Starred', albumsInList(starred)),
+          ...section('newest', 'Recently added', albumsInList(newest)),
+          ...section('random', 'Discover', albumsInList(random)),
         ],
         filters: [],
         selectedFilter: null,
@@ -336,10 +338,10 @@ const service: ServiceDefinition = {
     async query({ query, type }) {
       const counts = type === 'all' ? { songCount: 20, albumCount: 12, artistCount: 12 } : { songCount: type === 'songs' ? 100 : 0, albumCount: type === 'albums' ? 100 : 0, artistCount: type === 'artists' ? 100 : 0 }
       const body = await subsonic('search3', { query, ...counts })
-      const songs = list<SubsonicPayload>(body.searchResult3?.song).map(toSong)
-      const albums = list<SubsonicPayload>(body.searchResult3?.album).map(toAlbum)
-      const artists = list<SubsonicPayload>(body.searchResult3?.artist).map(toArtist)
-      if (type !== 'all') return { sections: [], items: type === 'songs' ? songs : type === 'albums' ? albums : artists, hasMore: false }
+      const songs = list<SubsonicPayload>(body.searchResult3?.song).map((track) => toSong(track))
+      const albums = list<SubsonicPayload>(body.searchResult3?.album).map((album) => toAlbum(album))
+      const artists = list<SubsonicPayload>(body.searchResult3?.artist).map((artist) => toArtist(artist))
+      if (type !== 'all') return { sections: [], items: type === 'songs' ? songs : (type === 'albums' ? albums : artists), hasMore: false }
       return {
         sections: [...section('songs', 'Songs', songs, 'list'), ...section('albums', 'Albums', albums), ...section('artists', 'Artists', artists)],
         items: [],
@@ -350,8 +352,8 @@ const service: ServiceDefinition = {
 
   albums: {
     async get({ id }): Promise<CollectionPage> {
-      const album = (await subsonic('getAlbum', { id })).album
-      const songs = list<SubsonicPayload>(album.song).map(toSong)
+      const { album } = await subsonic('getAlbum', { id })
+      const songs = list<SubsonicPayload>(album.song).map((track) => toSong(track))
       return {
         id,
         kind: 'album',
@@ -370,7 +372,7 @@ const service: ServiceDefinition = {
 
   playlists: {
     async get({ id }): Promise<CollectionPage> {
-      const playlist = (await subsonic('getPlaylist', { id })).playlist
+      const { playlist } = await subsonic('getPlaylist', { id })
       return {
         id,
         kind: 'playlist',
@@ -379,7 +381,7 @@ const service: ServiceDefinition = {
         description: playlist.comment,
         thumbnail: coverUrl(playlist.coverArt),
         artists: [],
-        songs: list<SubsonicPayload>(playlist.entry).map(toSong),
+        songs: list<SubsonicPayload>(playlist.entry).map((track) => toSong(track)),
         hasMore: false,
         sections: [],
         editable: serverPlaylistItem(playlist).editable,
@@ -389,15 +391,15 @@ const service: ServiceDefinition = {
 
   artists: {
     async get({ id }) {
-      const artist = (await subsonic('getArtist', { id })).artist
+      const { artist } = await subsonic('getArtist', { id })
       const top = await subsonic('getTopSongs', { artist: artist.name, count: 10 }).catch(() => null)
       return {
         id,
         name: artist.name,
         thumbnail: coverUrl(artist.coverArt),
         sections: [
-          ...section('top', 'Top songs', list<SubsonicPayload>(top?.topSongs?.song).map(toSong), 'list'),
-          ...section('albums', 'Albums', list<SubsonicPayload>(artist.album).map(toAlbum)),
+          ...section('top', 'Top songs', list<SubsonicPayload>(top?.topSongs?.song).map((track) => toSong(track)), 'list'),
+          ...section('albums', 'Albums', list<SubsonicPayload>(artist.album).map((album) => toAlbum(album))),
         ],
       }
     },
@@ -405,27 +407,32 @@ const service: ServiceDefinition = {
 
   queue: {
     async radio(seed) {
-      const id = seed.kind === 'song' ? seed.song.id : seed.kind === 'album' ? seed.album.id : seed.playlist.id
+      const id = seed.kind === 'song' ? seed.song.id : (seed.kind === 'album' ? seed.album.id : seed.playlist.id)
       let songs = await recommendations(seed.kind === 'song' ? id : undefined, 50, 'radio')
       if (songs.length === 0) {
         const similar = await subsonic('getSimilarSongs2', { id, count: 50 }).catch(() => null)
-        songs = list<SubsonicPayload>(similar?.similarSongs2?.song).map(toSong)
+        songs = list<SubsonicPayload>(similar?.similarSongs2?.song).map((track) => toSong(track))
       }
-      if (songs.length === 0) songs = list<SubsonicPayload>((await subsonic('getRandomSongs', { size: 50 })).randomSongs?.song).map(toSong)
+      if (songs.length === 0) {
+        const reply = await subsonic('getRandomSongs', { size: 50 })
+        songs = list<SubsonicPayload>(reply.randomSongs?.song).map((track) => toSong(track))
+      }
       return { songs: seed.kind === 'song' ? [seed.song, ...songs.filter((song) => song.id !== id)] : songs }
     },
   },
 
   library: {
     async playlists() {
-      return list<SubsonicPayload>((await subsonic('getPlaylists')).playlists?.playlist).map(toPlaylist)
+      const reply = await subsonic('getPlaylists')
+      return list<SubsonicPayload>(reply.playlists?.playlist).map((playlist) => toPlaylist(playlist))
     },
     async artists() {
       const body = await subsonic('getArtists')
-      return list<SubsonicPayload>(body.artists?.index).flatMap((index) => list<SubsonicPayload>(index.artist).map(toArtist))
+      return list<SubsonicPayload>(body.artists?.index).flatMap((index) => list<SubsonicPayload>(index.artist).map((artist) => toArtist(artist)))
     },
     async liked() {
-      return { songs: list<SubsonicPayload>((await subsonic('getStarred2')).starred2?.song).map(toSong), hasMore: false }
+      const reply = await subsonic('getStarred2')
+      return { songs: list<SubsonicPayload>(reply.starred2?.song).map((track) => toSong(track)), hasMore: false }
     },
     async like({ song, liked }) {
       await subsonic(liked ? 'star' : 'unstar', { id: song.id })
@@ -448,12 +455,12 @@ const service: ServiceDefinition = {
   },
 
   links: {
-    share: () => undefined,
+    share: () => {},
   },
 
   thumbnails: {
     resize(url, size) {
-      if (!serverUrl.value || !url.startsWith(`${serverUrl.value}/rest/getCoverArt`)) return undefined
+      if (!serverUrl.value || !url.startsWith(`${serverUrl.value}/rest/getCoverArt`)) return
       const resized = new URL(url)
       resized.searchParams.set('size', String(Math.round(size)))
       return resized.href
@@ -504,4 +511,4 @@ export function detachServerService() {
 }
 
 /** Exposed for tests and plugins: the URL builder. */
-export { restUrl }
+export { restUrl } from './client'

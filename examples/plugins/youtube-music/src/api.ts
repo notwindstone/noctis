@@ -403,13 +403,16 @@ async function ytGetQueueContinuation(continuation: string, playlistId?: string)
 /** Radios are YouTube Music's generated playlists: RDAMVM<video>, RDAMPL<playlist>. */
 function ytRadio(seed: RadioSeed): Promise<QueuePage> {
   switch (seed.kind) {
-    case 'song':
+    case 'song': {
       return ytGetQueue({ videoId: seed.song.id, playlistId: `RDAMVM${seed.song.id}` })
-    case 'album':
+    }
+    case 'album': {
       if (!seed.playlistId) return Promise.resolve({ songs: [] })
       return ytGetQueue({ playlistId: `RDAMPL${seed.playlistId}` })
-    case 'playlist':
+    }
+    case 'playlist': {
       return ytGetQueue({ playlistId: `RDAMPL${seed.playlist.id}` })
+    }
   }
 }
 
@@ -468,14 +471,18 @@ async function ytSetLiked(videoId: string, liked: boolean) {
 
 function link(item: Item): string {
   switch (item.type) {
-    case 'song':
+    case 'song': {
       return `https://music.youtube.com/watch?v=${item.id}`
-    case 'album':
+    }
+    case 'album': {
       return `https://music.youtube.com/browse/${item.id}`
-    case 'playlist':
+    }
+    case 'playlist': {
       return `https://music.youtube.com/playlist?list=${item.id}`
-    case 'artist':
+    }
+    case 'artist': {
       return `https://music.youtube.com/channel/${item.id}`
+    }
   }
 }
 

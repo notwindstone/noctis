@@ -71,6 +71,16 @@ OpenSubsonic apps can use the same address with an API key: a session token from
 `bun test` runs the plugin core's and the server's tests. It needs PostgreSQL and Redis;
 see `NOCTIS_TEST_DATABASE_URL` and `NOCTIS_TEST_REDIS_URL`.
 
+### Lint and format
+
+- `bun run lint` runs both linters. `bun run lint:oxlint` runs the native rules, and
+  `bun run lint:eslint` runs the remaining rules, including Vue template checks.
+- `bun run format` formats files with Oxfmt. Pass a path to format a specific file or
+  directory. `bun run format:check` checks formatting.
+
+The rules are based on [Kaede’s ESLint config](https://github.com/kaede-basement/kaede/blob/nightly/eslint.config.js).
+Oxfmt handles layout and import ordering.
+
 ### Android
 
 ```sh

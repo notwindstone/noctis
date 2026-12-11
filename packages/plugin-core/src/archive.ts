@@ -109,7 +109,7 @@ const IMAGE_TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg
 
 function dataUrl(name: string, bytes: Uint8Array): string {
   let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  for (let i = 0; i < bytes.length; i += 0x80_00) binary += String.fromCodePoint(...bytes.subarray(i, i + 0x80_00))
   return `data:${IMAGE_TYPES[name.split('.').pop()!.toLowerCase()]};base64,${btoa(binary)}`
 }
 

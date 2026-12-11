@@ -1,7 +1,7 @@
 import { romanizeLine, scriptOf } from './romanize'
 import { settings } from './state'
 import type { Romanizer, Translator } from './types'
-import { http, messageOf } from './util'
+import { http } from './util'
 
 /**
  * Translators and romanizers. Built in: Google (no key), LibreTranslate, DeepL, and an AI
@@ -22,7 +22,7 @@ function chunks<T>(list: T[], size: number): T[][] {
 const google: Translator = {
   id: 'google',
   name: 'Google Translate',
-  unavailable: () => undefined,
+  unavailable: () => {},
   async translate(lines, target) {
     const out: string[] = []
     for (const part of chunks(lines, CHUNK)) {
@@ -71,14 +71,20 @@ const libre: Translator = {
   async translate(lines, target) {
     const base = settings.libreUrl.replace(/\/+$/, '')
     const out: string[] = []
-    for (const part of chunks(lines, CHUNK)) {
+    // LibreTranslate deployments disagree about whether q accepts an array. One request per
+    // line keeps the result aligned even on servers that return a single translatedText string.
+    for (const line of lines) {
+      if (!line.trim()) {
+        out.push('')
+        continue
+      }
       const reply = await http(`${base}/translate`, {
         method: 'POST',
-        body: { q: part, source: 'auto', target, format: 'text', api_key: settings.libreKey || undefined },
+        body: { q: line, source: 'auto', target, format: 'text', ...(settings.libreKey ? { api_key: settings.libreKey } : {}) },
       })
-      const translated = (reply.data as { translatedText?: string[] | string })?.translatedText
-      if (reply.status !== 200 || !Array.isArray(translated)) throw new Error(`LibreTranslate answered ${reply.status}: ${JSON.stringify(reply.data).slice(0, 100)}`)
-      out.push(...translated)
+      const translated = (reply.data as { translatedText?: string | string[] })?.translatedText
+      if (reply.status !== 200 || typeof translated !== 'string') throw new Error(`LibreTranslate answered ${reply.status}: ${JSON.stringify(reply.data).slice(0, 100)}`)
+      out.push(translated)
     }
     return out
   },
@@ -195,7 +201,7 @@ const ai: Translator & Romanizer = {
 const builtinRomanizer: Romanizer = {
   id: 'builtin',
   name: 'Built in',
-  unavailable: () => undefined,
+  unavailable: () => {},
   async romanize(lines, context) {
     const japanese = context.japanese ?? lines.some((line) => scriptOf(line) === 'ja')
     return lines.map((line) => {
@@ -223,30 +229,43 @@ export function registerRomanizer(romanizer: Romanizer): () => void {
 
 /* ------------------------- Skipping own language ------------------------- */
 
-const ENGLISH_WORDS = new Set('the and you i to a it me my in of is that on be for we your with this love baby oh yeah know just but not all so are like no got will can when what'.split(' '))
+const LANGUAGE_WORDS: Record<string, Set<string>> = Object.fromEntries([
+  ['en', 'the and you i to a it me my in of is that on be for we your with this love baby oh yeah know just but not all so are like no got will can when what'.split(' ')],
+  ['es', 'el la los las un una y yo tu tú de del que en es por para con mi me te no si sí como quiero amor'.split(' ')],
+  ['fr', 'le la les un une et je tu de du des que en est pour avec mon ma me te pas si comme amour'.split(' ')],
+  ['de', 'der die das den dem ein eine und ich du er sie wir ihr zu von im ist nicht mit mein meine mich dich'.split(' ')],
+  ['it', 'il lo la gli le un una e io tu di del che in è per con non mi ti come amore'.split(' ')],
+  ['pt', 'o a os as um uma e eu você voce de do da que em é para com não meu minha amor'.split(' ')],
+].map(([language, words]) => [language, new Set(words as string[])]))
 
 /** Is this line already in `target`? Script for most languages; common words for English. */
 export function looksLike(text: string, target: string): boolean {
   const script = scriptOf(text)
   if (script === 'other') return true
   switch (target) {
-    case 'ja':
+    case 'ja': {
       return script === 'ja'
-    case 'ko':
+    }
+    case 'ko': {
       return script === 'ko'
-    case 'zh':
+    }
+    case 'zh': {
       return script === 'zh'
+    }
     case 'ru':
-    case 'uk':
+    case 'uk': {
       return script === 'ru'
+    }
     case 'en': {
       if (script !== 'latin') return false
       const words = text.toLowerCase().match(/[a-z']+/g) ?? []
-      return words.length > 0 && words.filter((word) => ENGLISH_WORDS.has(word)).length / words.length >= 0.2
+      const common = LANGUAGE_WORDS[target] ?? LANGUAGE_WORDS.en
+      return words.length > 0 && words.filter((word) => common.has(word)).length / words.length >= 0.2
     }
-    default:
+    default: {
       return false
+    }
   }
 }
 
-export { messageOf }
+export { messageOf } from './util'

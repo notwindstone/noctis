@@ -1,4 +1,4 @@
-import { extname, join, resolve, sep } from 'node:path'
+import nodePath from 'node:path'
 
 /**
  * The browser client (apps/client's Vite build), served at "/" next to the APIs, like
@@ -19,13 +19,13 @@ const API = /^\/(rest|api|noctis\/v1)(\/|$)/
 const MARKER = '<meta name="noctis-server" content="same-origin">'
 
 export function webClient(dir: string) {
-  const root = resolve(dir)
+  const root = nodePath.resolve(dir)
   let index: { modified: number; html: Promise<string | null> } | null = null
 
   // Read again when the build changes: a rebuild replaces the fingerprinted assets the
   // old index.html points to, so a stale copy would serve a blank page.
   const indexHtml = () => {
-    const file = Bun.file(join(root, 'index.html'))
+    const file = Bun.file(nodePath.join(root, 'index.html'))
     const modified = file.lastModified
     if (!index || index.modified !== modified) {
       index = { modified, html: file.text().then((html) => html.replace('<head>', `<head>\n    ${MARKER}`)).catch(() => null) }
@@ -40,8 +40,8 @@ export function webClient(dir: string) {
     if (API.test(path)) return null
 
     // A file from the build (never outside it)…
-    const file = resolve(root, `.${path}`)
-    if (path !== '/' && (file === root || file.startsWith(root + sep))) {
+    const file = nodePath.resolve(root, `.${path}`)
+    if (path !== '/' && (file === root || file.startsWith(root + nodePath.sep))) {
       const handle = Bun.file(file)
       if (await handle.exists()) {
         // Vite fingerprints assets/: they never change under the same name.
@@ -49,7 +49,7 @@ export function webClient(dir: string) {
         return new Response(handle, { headers: { 'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'public, max-age=300' } })
       }
       // A missing asset is a 404, not the app.
-      if (extname(path)) return null
+      if (nodePath.extname(path)) return null
     }
 
     // …or the app itself, for "/" and any other page.

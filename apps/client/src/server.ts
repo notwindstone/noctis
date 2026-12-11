@@ -64,7 +64,7 @@ export class ServerError extends Error {
 }
 
 /** A proxy in front of the server answering for it while it's down or restarting. */
-const GATEWAY_ERRORS = [502, 503, 504]
+const GATEWAY_ERRORS = new Set([502, 503, 504])
 
 /** Plugins this client runs, as the server sees them. */
 export function clientPlugins(): ClientPlugin[] {
@@ -115,7 +115,7 @@ export async function serverRequest<T = unknown>(path: string, init: { method?: 
     lostServer()
     throw new ServerError(`Couldn't reach the server: ${error instanceof Error ? error.message : String(error)}`, 0)
   }
-  if (GATEWAY_ERRORS.includes(response.status)) lostServer()
+  if (GATEWAY_ERRORS.has(response.status)) lostServer()
   if (response.status === 428) {
     handshake.value = response.data as HandshakeResponse
     serverStatus.value = 'needs-plugins'
@@ -265,7 +265,7 @@ export async function connect(url = serverUrl.value): Promise<HandshakeResponse 
     serverStatus.value = 'error'
     serverError.value = error instanceof Error ? error.message : String(error)
     // Unreachable (status 0), as opposed to answering with an error: try again later.
-    if (!(error instanceof ServerError) || error.status === 0 || GATEWAY_ERRORS.includes(error.status)) scheduleReconnect()
+    if (!(error instanceof ServerError) || error.status === 0 || GATEWAY_ERRORS.has(error.status)) scheduleReconnect()
     throw error
   }
 }
@@ -293,7 +293,8 @@ export async function signInWithApiKey(apiKey: string): Promise<void> {
   }
   const auth = { username: '', apiKey: apiKey.trim() }
   await subsonic('ping', {}, auth)
-  const user = (await subsonic('getUser', {}, auth).catch(() => null))?.user?.username ?? 'API key'
+  const reply = await subsonic('getUser', {}, auth).catch(() => null)
+  const user = reply?.user?.username ?? 'API key'
   credentials.value = { ...auth, username: user }
   attachServerService()
   writeLog('noctis', 'info', `Signed in to ${serverUrl.value} as ${user} (API key)`)
@@ -313,7 +314,7 @@ export async function signInWithPassword(username: string, password: string): Pr
     // 40: wrong username or password; 41: the server wants plain passwords (not supported).
     const code = (error as { code?: number }).code
     if (code === 41) throw new ServerError("This server doesn't accept token logins, and Noctis doesn't send plain passwords", 41)
-    throw new ServerError(code === 40 ? 'Wrong username or password' : error instanceof Error ? error.message : String(error), code ?? 0)
+    throw new ServerError(code === 40 ? 'Wrong username or password' : (error instanceof Error ? error.message : String(error)), code ?? 0)
   }
   credentials.value = auth
   attachServerService()

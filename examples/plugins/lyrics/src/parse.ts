@@ -22,7 +22,7 @@ export function finishTimes(lines: Line[], duration?: number): Line[] {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     const next = lines.slice(i + 1).find((item) => !item.bg && item.start >= 0)
-    const fallback = next ? next.start : duration && duration > line.start ? duration : line.start + 5
+    const fallback = next ? next.start : (duration && duration > line.start ? duration : line.start + 5)
     if (line.words?.length) {
       const last = line.words[line.words.length - 1]
       if (!(line.end > line.start)) line.end = Math.max(last.end, line.start)
@@ -77,10 +77,10 @@ export function parseLrc(text: string): Line[] {
         const wordText = parts[i + 1] ?? ''
         if (wordText === '') {
           // A bare closing stamp: it ends the previous word.
-          if (words.length) words[words.length - 1].end = start
+          if (words.length > 0) words[words.length - 1].end = start
           continue
         }
-        if (words.length && !(words[words.length - 1].end > words[words.length - 1].start)) words[words.length - 1].end = start
+        if (words.length > 0 && !(words[words.length - 1].end > words[words.length - 1].start)) words[words.length - 1].end = start
         words.push({ start, end: start, text: wordText })
       }
       plain = words.map((word) => word.text).join('')
@@ -94,7 +94,7 @@ export function parseLrc(text: string): Line[] {
         end: 0,
         text: (bg ? plain.trim().slice(1, -1) : plain).trim(),
         bg: bg || undefined,
-        words: words.length ? words.map((word) => ({ ...word, start: word.start + offset, end: word.end + offset })) : undefined,
+        words: words.length > 0 ? words.map((word) => ({ ...word, start: word.start + offset, end: word.end + offset })) : undefined,
       })
     }
   }
@@ -136,7 +136,7 @@ export function parseYrc(text: string): Line[] {
 function mergeWhitespace(words: Word[]): Word[] {
   const out: Word[] = []
   for (const word of words) {
-    if (word.text.trim() === '' && out.length) out[out.length - 1].text += word.text
+    if (word.text.trim() === '' && out.length > 0) out[out.length - 1].text += word.text
     else out.push({ ...word })
   }
   return out
@@ -173,7 +173,7 @@ export function parseMxmRichsync(body: string): Line[] {
     const words: Word[] = []
     for (let i = 0; i < pieces.length; i++) {
       pieces[i].end = i + 1 < pieces.length ? pieces[i + 1].start : item.te
-      if (pieces[i].text.trim() === '' && words.length) {
+      if (pieces[i].text.trim() === '' && words.length > 0) {
         words[words.length - 1].text += pieces[i].text
         words[words.length - 1].end = pieces[i].end
       } else {
@@ -181,7 +181,7 @@ export function parseMxmRichsync(body: string): Line[] {
       }
     }
     const bg = /^\(.*\)$/.test(item.x.trim()) && item.x.trim().length > 2
-    lines.push({ start: item.ts, end: item.te, text: (item.x ?? '').trim(), words: words.length ? words : undefined, bg: bg || undefined })
+    lines.push({ start: item.ts, end: item.te, text: (item.x ?? '').trim(), words: words.length > 0 ? words : undefined, bg: bg || undefined })
   }
   return sortLines(lines)
 }
@@ -191,11 +191,11 @@ export function parseMxmRichsync(body: string): Line[] {
  * ------------------------------------------------------------------ */
 
 function clock(value: string | null): number {
-  if (!value) return NaN
+  if (!value) return Number.NaN
   const v = value.trim()
   if (v.endsWith('s')) return Number(v.slice(0, -1))
   const parts = v.split(':').map(Number)
-  if (parts.some(Number.isNaN)) return NaN
+  if (parts.some((part) => Number.isNaN(part))) return Number.NaN
   return parts.reduce((total, part) => total * 60 + part, 0)
 }
 
@@ -205,12 +205,12 @@ export function parseTtml(text: string): { lines: Line[]; sync: Sync } {
   const lines: Line[] = []
   let word = false
   const agents = new Map<string, 'left' | 'right'>()
-  for (const agent of Array.from(doc.getElementsByTagNameNS('*', 'agent'))) {
+  for (const agent of doc.getElementsByTagNameNS('*', 'agent')) {
     const id = agent.getAttribute('xml:id')
     if (id) agents.set(id, agents.size % 2 === 0 ? 'left' : 'right')
   }
 
-  for (const p of Array.from(doc.getElementsByTagNameNS('*', 'p'))) {
+  for (const p of doc.getElementsByTagNameNS('*', 'p')) {
     const start = clock(p.getAttribute('begin'))
     const end = clock(p.getAttribute('end'))
     if (Number.isNaN(start)) continue
@@ -219,10 +219,10 @@ export function parseTtml(text: string): { lines: Line[]; sync: Sync } {
 
     const collect = (root: Element): Word[] => {
       const words: Word[] = []
-      for (const node of Array.from(root.childNodes)) {
+      for (const node of root.childNodes) {
         if (node.nodeType === 3) {
           const value = node.textContent ?? ''
-          if (value.trim() === '' && words.length) words[words.length - 1].text += ' '
+          if (value.trim() === '' && words.length > 0) words[words.length - 1].text += ' '
           continue
         }
         const el = node as Element
@@ -238,22 +238,22 @@ export function parseTtml(text: string): { lines: Line[]; sync: Sync } {
     }
 
     const words = collect(p)
-    if (words.length) word = true
-    const main = words.length ? words.map((item) => item.text).join('') : (p.textContent ?? '')
-    lines.push({ start, end: Number.isNaN(end) ? 0 : end, text: main.trim(), words: words.length ? words : undefined, agent })
+    if (words.length > 0) word = true
+    const main = words.length > 0 ? words.map((item) => item.text).join('') : (p.textContent ?? '')
+    lines.push({ start, end: Number.isNaN(end) ? 0 : end, text: main.trim(), words: words.length > 0 ? words : undefined, agent })
 
-    for (const span of Array.from(p.getElementsByTagNameNS('*', 'span'))) {
+    for (const span of p.getElementsByTagNameNS('*', 'span')) {
       const role = span.getAttribute('ttm:role') ?? span.getAttributeNS('*', 'role')
       if (role !== 'x-bg') continue
       const bgWords = collect(span)
-      const bgText = (bgWords.length ? bgWords.map((item) => item.text).join('') : (span.textContent ?? '')).replace(/^\(|\)$/g, '').trim()
-      if (bgWords.length) {
+      const bgText = (bgWords.length > 0 ? bgWords.map((item) => item.text).join('') : (span.textContent ?? '')).replace(/^\(|\)$/g, '').trim()
+      if (bgWords.length > 0) {
         bgWords[0].text = bgWords[0].text.replace(/^\(/, '')
         bgWords[bgWords.length - 1].text = bgWords[bgWords.length - 1].text.replace(/\)$/, '')
       }
       const bs = clock(span.getAttribute('begin'))
       const be = clock(span.getAttribute('end'))
-      if (bgText) lines.push({ start: Number.isNaN(bs) ? start : bs, end: Number.isNaN(be) ? 0 : be, text: bgText, words: bgWords.length ? bgWords : undefined, bg: true, agent })
+      if (bgText) lines.push({ start: Number.isNaN(bs) ? start : bs, end: Number.isNaN(be) ? 0 : be, text: bgText, words: bgWords.length > 0 ? bgWords : undefined, bg: true, agent })
     }
   }
   return { lines: sortLines(lines), sync: word ? 'word' : 'line' }
@@ -333,7 +333,7 @@ export function attachByTime(lines: Line[], other: Line[], field: 'translation' 
  * Credit lines some catalogues put at the top ("作词：…", "Lyrics by: …", "Song - Artist"):
  * they are tags, not lyrics. Only the first few lines are looked at.
  */
-const CREDIT = /^(?:[\u4e00-\u9fff]{1,8}|lyrics|lyricist|music|composer|composed|written|arranged|arrangement|producer|produced|mixed|mastered|guitar|bass|drums|keyboards?|vocals?)(?:\s+by)?\s*[:：]|^[A-Za-z][A-Za-z &/]{1,24}\s*：/i
+const CREDIT = /^(?:[\u4E00-\u9FFF]{1,8}|lyrics|lyricist|music|composer|composed|written|arranged|arrangement|producer|produced|mixed|mastered|guitar|bass|drums|keyboards?|vocals?)(?:\s+by)?\s*[:：]|^[A-Za-z][A-Za-z &/]{1,24}\s*：/i
 
 export function dropCredits(lines: Line[], title?: string): Line[] {
   const head = Math.min(lines.length, 12)

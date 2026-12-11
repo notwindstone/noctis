@@ -86,7 +86,8 @@ export class Media {
 
   /** Sources of a song the server itself can stream (their provider can stream), best first. */
   async streamable(songId: string): Promise<SourceRow[]> {
-    return (await this.catalog.sources(songId)).filter((source) => this.providers.get(source.provider)?.stream)
+    const sources2 = await this.catalog.sources(songId)
+    return sources2.filter((source) => this.providers.get(source.provider)?.stream)
   }
 
   /**

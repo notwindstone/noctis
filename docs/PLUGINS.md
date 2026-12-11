@@ -24,6 +24,9 @@ a plugin you install. Examples:
   of a `backdrop-filter` may have `transform`, `will-change`, `contain`, `opacity`
   below 1, or a `mix-blend-mode` descendant in the same stacking context, or it blurs
   nothing;
+- [`examples/plugins/themes`](../examples/plugins/themes) — the theme picker: choose a theme
+  with a live preview, without switching plugins on and off, and customise Noctis itself
+  (accent, background, corners, shadows, font). See [Themes](#themes);
 - [`examples/plugins/spotify`](../examples/plugins/spotify) — a real service plugin:
   Spotify through the same GraphQL API its web player uses (session from a hidden web
   player on Android, from a sign-in window that loads the web player on desktop;
@@ -36,7 +39,7 @@ a plugin you install. Examples:
   one Bandcamp surface with no bot wall). Search leans on tag lookup because
   bandcamp.com's own search page serves a "Client Challenge" to non-browsers;
 - [`examples/plugins/lyrics`](../examples/plugins/lyrics) — synced lyrics in the player with
-  several sources (LRCLIB, NetEase, QQ Music, Musixmatch, Genius, your own files), Apple
+  several sources (LRCLIB, NetEase, QQ Music, Musixmatch, SimpMusic, Paxsenix, Genius, your own files), Apple
   Music-style animation, translation and romanization. It replaces `PlayerArt` (the cover)
   and exposes `Noctis.lyrics` for other plugins to add sources;
 - [`examples/plugins/tray-play-pause`](../examples/plugins/tray-play-pause) — desktop: a click
@@ -80,7 +83,10 @@ type Metadata = {
 `platforms` says which apps a plugin works in. The Spotify example lists `["android", "desktop"]`
 (its sign-in needs the apps' WebView capture: hidden on Android, a Tauri window on desktop); most plugins can leave it out, or say `"*"`.
 On `desktop` (the Tauri app) plugins get `Noctis.libs.http.nativeFetch`, a `fetch` without CORS that can set
-Cookie, Origin and User-Agent, plus `Noctis.packages.tauri` and `window.__TAURI__`.
+Cookie, Origin and User-Agent, plus `Noctis.packages.tauri` and `window.__TAURI__`. This is the Tauri HTTP
+client, so it is separate from the webview's CSP. Tauri's HTTP plugin adds `Origin: tauri://localhost` when
+the request does not specify an Origin; services that require no Origin should pass the explicit empty header
+`origin: ''` (or `Origin: ''`) to suppress it. A caller-supplied Origin is preserved.
 Noctis refuses to install a plugin made for another platform, and a Noctis server doesn't
 require one from clients it can't run on.
 
@@ -403,8 +409,11 @@ Three more helpers for services without a public API:
     directly and its page text is the response.
   - `userAgent` is mobile only: the desktop webview's own is already a real browser's.
 - `Noctis.libs.http.request(url, { method, headers, body })` makes a request without
-  CORS (native HTTP on a device) and resolves with `{ status, headers, data }`, `data`
-  parsed when it's JSON.
+  CORS (native HTTP on a device, and Tauri's HTTP client on desktop) and resolves with
+  `{ status, headers, data }`, `data` parsed when it's JSON. On desktop, the same
+  Tauri Origin rule applies: pass `headers: { origin: '' }` when the remote service
+  expects an origin-free native request. CSP controls webview connections and does not
+  rewrite headers sent by this native HTTP client.
 
 The Spotify and SoundCloud plugins show them.
 
@@ -586,6 +595,54 @@ and `isRoot` props; a registered screen opens with
 `Noctis.libs.navigation.navigate({ name: 'MyScreen' })` and gets the app's transitions
 and predictive back for free. There's no template compiler at runtime — write components
 with `h()` (render functions) or ship pre-compiled ones.
+
+## Themes
+
+Noctis has no theme API of its own: the app's CSS is written against tokens
+(`--md-sys-color-*`, `--md-sys-shape-*`, `--md-sys-elevation-*`), and any plugin can override
+them. The [`themes`](../examples/plugins/themes) plugin adds the picker, and a theme joins
+it by depending on that plugin and registering instead of turning itself on:
+
+```js
+// metadata.json: "dependencies": { "themes": "^1.0.0" }
+const theme = {
+  id: Plugin.id,
+  name: 'My theme',
+  preview: { background: '#101014', surface: '#1c1c22', accent: '#ff5c8a', text: '#ffffff' },
+  section: 'my-theme', // optional: its own settings section, linked from the picker
+  apply: attach,  // inject CSS, replace components, define the section…
+  remove: detach, // …and undo all of it
+}
+Plugin.subscribe('lifecycle::disable', () => Noctis.themes.unregister(theme.id))
+Plugin.subscribe('lifecycle::dirty-enable', () => Noctis.themes.register(theme))
+Noctis.themes.register(theme)
+```
+
+Theme plugins stay enabled, and only the chosen one is applied. A theme enabled for the first
+time becomes the chosen one. `material-2` and `liquid-glass` are complete examples.
+
+The app writes its colour scheme inline on `<html>`, and on the player, album and artist
+pages for their artwork colours, so overrides need `!important`, and tinted elements need
+naming themselves (`[style*='--md-sys-color-surface']`) or they keep the generated colours.
+
+The Themes plugin is the SDK for theme plugins: depend on it (`"themes": "^1.0.0"`) and
+register through `Noctis.themes`. Look it up when you call it (`Noctis.themes.register(…)`), not
+once at load, because updating Themes replaces the object. Without it, a theme plugin does
+nothing, which is why the dependency is declared.
+
+### Screen motion
+
+Screens slide over each other by default. A theme whose screens are see-through (glass,
+wallpapers) can ask for a fade-through instead by setting a custom property on `<html>`:
+
+```css
+html.my-theme { --screen-motion: fade-through; }
+```
+
+Pushing then fades the old screen out in 100 ms and brings the new one in after a short hold
+(260 ms, a 6% slide), and popping mirrors it. Both screens also get `is-leaving` (going away)
+and `is-entering` (coming back) while a pop runs, for CSS that needs to tell the direction;
+the stack's `is-current` is still the old screen until it ends.
 
 ## Actions and action collections
 

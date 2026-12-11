@@ -94,19 +94,20 @@ function extensionFor(mimeType: string): string {
 }
 
 /** "Artist - Title [id].ext" without what Windows doesn't allow in a file name. */
+const safeFilenamePart = (text: string) =>
+  // eslint-disable-next-line no-control-regex
+  text.replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim()
+
 function fileNameFor(song: Song, extension: string): string {
-  const plain = (text: string) =>
-    // eslint-disable-next-line no-control-regex
-    text.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim()
-  const label = plain([artistNames(song.artists), song.title].filter(Boolean).join(' - ')).slice(0, 110) || 'song'
+  const label = safeFilenamePart([artistNames(song.artists), song.title].filter(Boolean).join(' - ')).slice(0, 110) || 'song'
   return `${label} [${song.id.replace(/[^\w-]/g, '_')}].${extension}`
 }
 
 function bytesToBase64(bytes: ArrayBuffer): string {
   const view = new Uint8Array(bytes)
   let binary = ''
-  for (let i = 0; i < view.length; i += 0x8000) {
-    binary += String.fromCharCode(...view.subarray(i, i + 0x8000))
+  for (let i = 0; i < view.length; i += 0x80_00) {
+    binary += String.fromCodePoint(...view.subarray(i, i + 0x80_00))
   }
   return btoa(binary)
 }
@@ -137,7 +138,9 @@ async function fetchAll(
       }
       if (result.status === 200 || result.status === 206) {
         // A cut-off answer saved as if it were whole makes a file that ends seconds in.
-        const got = result.bytes ? result.bytes.byteLength : result.base64 ? Math.floor((result.base64.length * 3) / 4) - (result.base64.endsWith('==') ? 2 : result.base64.endsWith('=') ? 1 : 0) : 0
+        const base64 = result.base64 ?? ''
+    const padding = base64.endsWith('=') ? (base64.endsWith('==') ? 2 : 1) : 0
+    const got = result.bytes?.byteLength ?? Math.floor((base64.length * 3) / 4) - padding
         if (got === wanted) {
           const base64 = result.base64 ?? (result.bytes ? bytesToBase64(result.bytes) : '')
           await onChunk(base64, result.bytes, index)
@@ -183,11 +186,9 @@ async function save(song: Song, kind: OfflineKind, isCancelled?: () => boolean):
       if (asFile) {
         await invoke('offline_write', { path, data: base64, append: index > 0 })
       } else if (isNative) {
-        if (index === 0) {
-          await Filesystem.writeFile({ path, data: base64, directory: Directory.Data, recursive: true })
-        } else {
-          await Filesystem.appendFile({ path, data: base64, directory: Directory.Data })
-        }
+        await (index === 0
+          ? Filesystem.writeFile({ path, data: base64, directory: Directory.Data, recursive: true })
+          : Filesystem.appendFile({ path, data: base64, directory: Directory.Data }))
       } else if (bytes) {
         webParts.push(bytes)
       }
@@ -430,7 +431,7 @@ function enqueue(song: Song): Promise<void> {
   const queued = pending.find((job) => job.song.id === song.id) ?? running.get(song.id)
   if (queued) return queued.done
 
-  let finish = () => {}
+  let finish!: () => void
   const done = new Promise<void>((resolve) => {
     finish = resolve
   })
@@ -447,7 +448,7 @@ function enqueue(song: Song): Promise<void> {
 /** Stop one song: drop it from the queue, or abort it between chunks if it's downloading. */
 export function cancelDownload(id: string) {
   const index = pending.findIndex((job) => job.song.id === id)
-  if (index >= 0) {
+  if (index !== -1) {
     const [job] = pending.splice(index, 1)
     transfers.delete(id)
     batch.total--
@@ -466,7 +467,8 @@ export function cancelDownloads() {
 }
 
 /** Pick up songs a previous session didn't finish. */
-for (const song of savedQueue.value.slice()) {
+const restoredQueue = [...savedQueue.value]
+for (const song of restoredQueue) {
   if (!offline.value[song.id]) void enqueue(song)
 }
 savedQueue.value = [...running.values(), ...pending].map((job) => job.song)

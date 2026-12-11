@@ -75,22 +75,36 @@ function sync() {
  * with it switched off (src-tauri/src/media.rs) removes it. Then Noctis listens to the media
  * keys itself (global shortcuts there), so Play/Pause, Next and Previous still work.
  */
-function initDesktopMediaControls() {
-  const apply = (announce: boolean) =>
-    invoke<boolean>('set_media_controls', { enabled: mediaControls.value })
-      .then((current) => {
-        if (!current && announce) notify(`Restart Noctis to ${mediaControls.value ? 'turn on' : 'turn off'} the system media controls`)
-      })
-      .catch((error) => writeLog('noctis', 'warn', "Couldn't save the media controls setting:", error))
+const applyDesktopMediaControls = (announce: boolean) =>
+  invoke<boolean>('set_media_controls', { enabled: mediaControls.value })
+    .then((current) => {
+      if (!current && announce) notify(`Restart Noctis to ${mediaControls.value ? 'turn on' : 'turn off'} the system media controls`)
+    })
+    .catch((error) => writeLog('noctis', 'warn', "Couldn't save the media controls setting:", error))
 
-  void apply(true)
-  watch(mediaControls, () => void apply(true))
+function initDesktopMediaControls() {
+  void applyDesktopMediaControls(true)
+  watch(mediaControls, () => void applyDesktopMediaControls(true))
 
   void listen<string>('media-key', ({ payload }) => {
-    if (payload === 'play-pause') void togglePlay()
-    else if (payload === 'next') next()
-    else if (payload === 'previous') previous()
-    else if (payload === 'stop') stopPlayback()
+    switch (payload) {
+      case 'play-pause': {
+        void togglePlay()
+        break
+      }
+      case 'next': {
+        next()
+        break
+      }
+      case 'previous': {
+        previous()
+        break
+      }
+      case 'stop': {
+        stopPlayback()
+        break
+      }
+    }
   })
 }
 
@@ -100,24 +114,30 @@ export function initMediaControls() {
 
   void Noctis.addListener('mediaAction', ({ action, position: target }) => {
     switch (action) {
-      case 'play':
+      case 'play': {
         void resume()
         break
-      case 'pause':
+      }
+      case 'pause': {
         pause()
         break
-      case 'next':
+      }
+      case 'next': {
         next()
         break
-      case 'previous':
+      }
+      case 'previous': {
         previous()
         break
-      case 'seek':
+      }
+      case 'seek': {
         if (typeof target === 'number') seek(target)
         break
-      case 'stop':
+      }
+      case 'stop': {
         stopPlayback()
         break
+      }
     }
   })
 

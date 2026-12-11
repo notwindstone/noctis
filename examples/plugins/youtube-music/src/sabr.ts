@@ -88,11 +88,13 @@ class Appender {
   }
 }
 
-export async function resolveSabr({ yt, info, videoId, efficient }: { yt: Innertube; info: any; videoId: string; efficient: boolean }): Promise<StreamInfo> {
+const toBytes = (view: ArrayBufferView) => new Uint8Array(view.buffer, view.byteOffset, view.byteLength)
+
+export async function resolveSabr({ yt, info, videoId, efficient }: { yt: Innertube; info: Awaited<ReturnType<Innertube['music']['getInfo']>>; videoId: string; efficient: boolean }): Promise<StreamInfo> {
   const data = info.streaming_data
-  const serverUrl = data?.server_abr_streaming_url as string | undefined
-  const ustreamer = info.player_config?.media_common_config?.media_ustreamer_request_config?.video_playback_ustreamer_config as string | undefined
-  if (!serverUrl || !ustreamer) throw new StreamError("YouTube didn't offer this live stream to the app")
+  const serverUrl = data?.server_abr_streaming_url
+  const ustreamer = info.player_config?.media_common_config?.media_ustreamer_request_config?.video_playback_ustreamer_config
+  if (!data || !serverUrl || !ustreamer) throw new StreamError("YouTube didn't offer this live stream to the app")
 
   const stream = new SabrStream({
     videoId,
@@ -100,7 +102,7 @@ export async function resolveSabr({ yt, info, videoId, efficient }: { yt: Innert
     serverAbrStreamingUrl: await yt.session.player!.decipher(serverUrl),
     videoPlaybackUstreamerConfig: ustreamer,
     clientInfo: { clientName: 67, clientVersion: CLIENT_VERSION },
-    formats: (data.adaptive_formats as any[]).map((format) => buildSabrFormat(format)),
+    formats: data.adaptive_formats.map((format) => buildSabrFormat(format)),
     poToken: coldStartToken(),
     fetchFunction: sabrFetch,
     // Once the cold-start token runs out (about 50 s in) the server wants a full one, bound to the video.
@@ -164,7 +166,6 @@ export async function resolveSabr({ yt, info, videoId, efficient }: { yt: Innert
     close()
     throw new StreamError(first ? 'The live stream ended' : "The live stream didn't start")
   }
-  const toBytes = (view: ArrayBufferView) => new Uint8Array(view.buffer, view.byteOffset, view.byteLength)
   appender.push(toBytes(first.value))
   // Resolved but never played (the app resolves a song again to save it): nothing would ever close it.
   window.setTimeout(() => {

@@ -51,6 +51,7 @@ export function setPreferClear(value: boolean, storage: { set(key: string, value
 interface FileEntry {
   file_id?: string
   file_url?: string
+  url?: string
   format?: number | string
   bitrate?: number
   audio_quality?: string
@@ -60,24 +61,58 @@ interface FileEntry {
 
 interface MediaManifest {
   file_ids_mp3?: FileEntry[]
+  file_urls_mp3?: FileEntry[]
   file_ids_mp4?: FileEntry[]
+  file_ids_mp4_cbcs?: FileEntry[]
+  file_ids_mp4_dual?: FileEntry[]
   file_ids_mp4flac?: FileEntry[]
+  manifest_urls_audio_ad?: FileEntry[]
 }
 
-async function mediaDoc(trackId: string): Promise<MediaManifest> {
+interface MediaError {
+  code?: string | number
+  message?: string
+}
+
+interface MediaItem {
+  manifest?: MediaManifest
+  error?: MediaError
+}
+
+interface MediaResponse {
+  media?: Record<string, MediaItem & { item?: MediaItem }>
+  error?: MediaError
+  message?: string
+}
+
+async function mediaDoc(trackUri: string): Promise<MediaManifest> {
   const params = new URLSearchParams([
-    ['manifestFileFormat', 'MP3'],
-    ['manifestFileFormat', 'MP4'],
-    ['manifestFileFormat', 'MP4_FLAC'],
+    // These are the manifest field names used by Spotify's web player. The
+    // MP3/MP4 enum labels are rejected by the media endpoint as invalid formats.
+    ['manifestFileFormat', 'file_ids_mp3'],
+    ['manifestFileFormat', 'file_urls_mp3'],
+    ['manifestFileFormat', 'file_ids_mp4'],
+    ['manifestFileFormat', 'file_ids_mp4flac'],
+    ['manifestFileFormat', 'manifest_urls_audio_ad'],
   ])
-  const response = await request(`${WEBGATE}/track-playback/v1/media/${trackId}?${params}`, {
+  const response = await request(`${WEBGATE}/track-playback/v1/media/${trackUri}?${params}`, {
     headers: await gateHeaders(),
   })
-  if (response.status !== 200) throw new StreamError(`Spotify's media API answered HTTP ${response.status}`)
-  const media = (response.data as Record<string, any>)?.media?.[trackId]
-  const error = media?.error ?? (response.data as Record<string, any>)?.error
-  const manifest: MediaManifest | undefined = media?.manifest
+  const body = response.data as MediaResponse | string | null | undefined
+  if (response.status !== 200) {
+    const detail = typeof body === 'string' ? body : body?.message ?? body?.error?.message
+    throw new StreamError(`Spotify's media API answered HTTP ${response.status}${detail ? `: ${detail}` : ''}`)
+  }
+  const data = typeof body === 'string' ? undefined : body
+  const media = data?.media?.[trackUri]
+  const error = media?.error ?? media?.item?.error ?? data?.error
+  // Spotify's current web player keeps the manifest beside the track item;
+  // older responses put it directly on the media entry.
+  const manifest: MediaManifest | undefined = media?.item?.manifest ?? media?.manifest
   if (!manifest) {
+    const keys = Object.keys(data ?? {})
+    const mediaKeys = Object.keys(data?.media ?? {})
+    Noctis.writeLog('spotify', 'warn', `[stream] No manifest for ${trackUri}; response keys=${keys.join(',')}, media keys=${mediaKeys.join(',')}, item keys=${Object.keys(media?.item ?? {}).join(',')}, error=${JSON.stringify(error ?? null).slice(0, 300)}`)
     throw new StreamError(
       `Spotify has no audio for this track${error?.code ? ` (${error.code})` : ''}` + (error?.message ? `: ${error.message}` : ''),
     )
@@ -91,10 +126,10 @@ async function cdnUrl(fileId: string, format: number): Promise<{ url: string; tt
     `${WEBGATE}/storage-resolve/v2/files/audio/interactive/${format}/${fileId}?version=10000000&product=9&platform=39&alt=json`,
     { headers: await gateHeaders() },
   )
-  const urls = (response.data as Record<string, any>)?.cdnurl as string[] | undefined
-  const url = urls?.find(Boolean)
+  const data = response.data as { cdnurl?: string[]; ttl?: number | string } | undefined
+  const url = data?.cdnurl?.find(Boolean)
   if (response.status !== 200 || !url) throw new StreamError(`Spotify's storage resolve answered HTTP ${response.status} with no file`)
-  return { url, ttl: Number((response.data as Record<string, any>)?.ttl ?? 3600) }
+  return { url, ttl: Number(data?.ttl ?? 3600) }
 }
 
 /** The file's size, for downloads and progress bars; absent when the CDN won't say. */
@@ -116,7 +151,7 @@ const chooseByBitrate = (entries: FileEntry[], efficient: boolean) =>
 const labelOf = (entry: FileEntry) => {
   const kbps = Number(entry.bitrate ?? 0)
   const format = Number(entry.format ?? 0)
-  const name = format === 17 ? 'FLAC' : format >= 10 ? 'MP4' : 'MP3'
+  const name = format === 17 ? 'FLAC' : (format >= 10 ? 'MP4' : 'MP3')
   return kbps > 0 ? `${name} ${Math.round(kbps / 1000)} kbps` : name
 }
 
@@ -125,7 +160,18 @@ const labelOf = (entry: FileEntry) => {
  * ------------------------------------------------------------------ */
 
 async function clearStream(entry: FileEntry): Promise<StreamInfo> {
-  if (!entry.file_id) throw new StreamError('the rendition has no file id')
+  const directUrl = entry.file_url ?? entry.url
+  if (directUrl) {
+    return {
+      url: directUrl,
+      mimeType: MP3,
+      bitrate: bitrateOf(entry) || 160_000,
+      contentLength: await contentLengthOf(directUrl),
+      loudnessDb: entry.gain_db === undefined ? undefined : Number(entry.gain_db),
+      expiresAt: Date.now() + 30 * 60_000,
+    }
+  }
+  if (!entry.file_id) throw new StreamError('the rendition has no file id or URL')
   const format = Number(entry.format ?? 5) || 5
   const { url, ttl } = await cdnUrl(entry.file_id, format)
   return {
@@ -133,7 +179,7 @@ async function clearStream(entry: FileEntry): Promise<StreamInfo> {
     mimeType: FORMAT_MIME[format] ?? MP3,
     bitrate: bitrateOf(entry) || 160_000,
     contentLength: await contentLengthOf(url),
-    loudnessDb: entry.gain_db !== undefined ? Number(entry.gain_db) : undefined,
+    loudnessDb: entry.gain_db === undefined ? undefined : Number(entry.gain_db),
     expiresAt: Date.now() + ttl * 1000 - 60_000,
   }
 }
@@ -177,10 +223,10 @@ async function seektableOf(fileId: string): Promise<Seektable> {
   const response = await request(`https://seektables.spotifycdn.com/v1/seektable/${fileId}`, {
     headers: { 'user-agent': DESKTOP_UA },
   })
-  const table = response.data as Record<string, any>
+  const table = response.data as Seektable | undefined
   if (response.status !== 200 || !table?.segments) throw new StreamError(`Spotify's seektable answered HTTP ${response.status}`)
   if (Number(table.seektableVersion) !== 2) throw new StreamError(`Unsupported seektable version ${table.seektableVersion}`)
-  return table as Seektable
+  return table
 }
 
 /** Where the license server is today (Spotify moves it around through "melody"). */
@@ -188,17 +234,21 @@ let licenseUrl: { url: string; expiresAt: number } | null = null
 async function resolveLicenseUrl(): Promise<string> {
   if (licenseUrl && licenseUrl.expiresAt > Date.now() + 60_000) return licenseUrl.url
   try {
-    const response = await request(`${WEBGATE}/melody/v1/license_url?keysystem=com.widevine.alpha&mediatype=audio&sdk_name=&sdk_version=`, {
+    // Spotify rejects the empty SDK identity as deprecated. These values match
+    // the Harmony web player that owns the track-playback API.
+    const response = await request(`${WEBGATE}/melody/v1/license_url?keysystem=com.widevine.alpha&mediatype=audio&sdk_name=harmony&sdk_version=4.81.1`, {
       headers: await gateHeaders(),
     })
-    const uri = String((response.data as Record<string, any>)?.uri ?? '')
+    const data = response.data as { uri?: string; expires?: number | string } | undefined
+    const uri = String(data?.uri ?? '')
     if (response.status === 200 && uri) {
       const url = /^https?:/.test(uri) ? uri : `${WEBGATE}/${uri.replace(/^\/+/, '')}`
-      licenseUrl = { url, expiresAt: Date.now() + Number((response.data as Record<string, any>)?.expires ?? 600) * 1000 }
+      licenseUrl = { url, expiresAt: Date.now() + Number(data?.expires ?? 600) * 1000 }
       return url
     }
-  } catch {
-    /* melody is an indirection; the fixed endpoint below is what Spotify falls back to */
+  } catch (error) {
+    Noctis.writeLog('spotify', 'warn', `[stream] License URL lookup failed: ${(error as Error).message}`)
+    /* melody is an indirection; the fixed endpoint is only a last-resort fallback */
   }
   return `${WEBGATE}/widevine-license/v1/audio/license`
 }
@@ -220,22 +270,36 @@ function keep(key: string, info: StreamInfo) {
 function bytesFromBase64(base64: string): ArrayBuffer {
   const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.codePointAt(i)!
   return bytes.buffer
 }
 
-/** The whole protected file in one blob: an init segment of `offset` bytes, then each
- * segment's range, per the seektable (the ranges are contiguous, so one ranged request). */
+/** Join the init segment and exact media-segment ranges from Spotify's seektable. */
 async function joinedBlob(url: string, table: Seektable, mimeType: string): Promise<{ url: string; size: number }> {
   const offset = Math.max(0, Number(table.offset ?? 0))
   const segments = table.segments ?? []
-  const total = segments.reduce((sum, segment) => sum + Number(segment.size ?? 0), offset)
-  const result = await fetchRange(url, 0, Math.max(0, total - 1))
-  const bytes = result.bytes ?? (result.base64 ? bytesFromBase64(result.base64) : new ArrayBuffer(0))
-  if ((result.status !== 200 && result.status !== 206) || bytes.byteLength === 0) {
-    throw new StreamError(`Spotify's file server answered HTTP ${result.status}`)
+  const parts: Uint8Array<ArrayBuffer>[] = []
+  const fetchPart = async (start: number, length: number) => {
+    if (length <= 0) return
+    const result = await fetchRange(url, start, start + length - 1)
+    const raw = result.bytes ?? (result.base64 ? bytesFromBase64(result.base64) : new ArrayBuffer(0))
+    if ((result.status !== 200 && result.status !== 206) || raw.byteLength < length) {
+      throw new StreamError(`Spotify's file server answered HTTP ${result.status} for bytes ${start}-${start + length - 1}`)
+    }
+    // Some CDN edges ignore Range and return the whole file with HTTP 200.
+    const bytes = new Uint8Array(raw, raw.byteLength === length ? 0 : Math.min(start, raw.byteLength), length)
+    parts.push(bytes)
   }
-  return { url: URL.createObjectURL(new Blob([bytes], { type: mimeType })), size: bytes.byteLength }
+  await fetchPart(0, offset)
+  let start = offset
+  for (const segment of segments) {
+    const length = Math.max(0, Number(segment.size ?? 0))
+    await fetchPart(start, length)
+    start += length
+  }
+  const size = parts.reduce((sum, part) => sum + part.byteLength, 0)
+  if (!size) throw new StreamError('Spotify returned an empty protected file')
+  return { url: URL.createObjectURL(new Blob(parts, { type: mimeType })), size }
 }
 
 async function protectedStream(entry: FileEntry): Promise<StreamInfo> {
@@ -254,7 +318,7 @@ async function protectedStream(entry: FileEntry): Promise<StreamInfo> {
     mimeType,
     bitrate: bitrateOf(entry) || 256_000,
     contentLength: file.size,
-    loudnessDb: entry.gain_db !== undefined ? Number(entry.gain_db) : undefined,
+    loudnessDb: entry.gain_db === undefined ? undefined : Number(entry.gain_db),
     expiresAt: Date.now() + Math.min(cdn.ttl * 1000 - 60_000, 20 * 60_000),
     drm: {
       system: 'com.widevine.alpha',
@@ -276,11 +340,14 @@ export async function resolveStream({ song, efficient }: { song: Song; efficient
   const cached = assembled.get(cacheKey)
   if (cached && cached.expiresAt > Date.now() + 20_000) return cached
 
-  const manifest = await mediaDoc(trackId)
-  const mp3Entries = manifest.file_ids_mp3 ?? []
-  const mp4Entries = manifest.file_ids_mp4 ?? []
+  const manifest = await mediaDoc(song.id)
+  const mp3Entries = [...(manifest.file_ids_mp3 ?? []), ...(manifest.file_urls_mp3 ?? [])]
+  const mp4Entries = [...(manifest.file_ids_mp4 ?? []), ...(manifest.file_ids_mp4_cbcs ?? []), ...(manifest.file_ids_mp4_dual ?? [])]
   const flacEntries = manifest.file_ids_mp4flac ?? []
+  const adEntries = manifest.manifest_urls_audio_ad ?? []
   const failures: string[] = []
+
+  Noctis.writeLog('spotify', 'info', `[stream] ${song.id} manifest: ${Object.entries(manifest).map(([key, value]) => `${key}=${Array.isArray(value) ? value.length : typeof value}`).join(', ')}`)
 
   // The DRM rendition Spotify would serve first: FLAC when the account has it, else MP4.
   const protectedEntry = !efficient && flacEntries.length > 0 ? flacEntries[0] : chooseByBitrate(mp4Entries, efficient)
@@ -313,10 +380,17 @@ export async function resolveStream({ song, efficient }: { song: Song; efficient
     }
   }
 
+  if (adEntries.length > 0) {
+    failures.push('Spotify returned an ad manifest instead of a direct track rendition')
+  }
+
   streamReport.value = `No audio: ${failures.join('; ') || 'Spotify listed no renditions'}`
+  Noctis.writeLog('spotify', 'warn', `[stream] No playable rendition for ${song.id}; manifest fields=${Object.entries(manifest).map(([key, value]) => `${key}:${Array.isArray(value) ? value.length : typeof value}`).join(',') || 'empty'}, DRM entries=${mp4Entries.length + flacEntries.length}, MP3 entries=${mp3Entries.length}, ad entries=${adEntries.length}`)
   throw new StreamError(
     failures.length > 0
       ? `Spotify's audio could not be played (${failures.join('; ')})`
-      : 'Spotify has no audio for this track. Sign in with a Premium account, or the song may be unavailable in your region.',
+      : (mp4Entries.length + flacEntries.length > 0
+        ? 'Spotify only provided DRM-protected audio for this account; the device could not decrypt it.'
+        : 'Spotify has no audio for this track. It may be unavailable in your region or restricted for this account.'),
   )
 }

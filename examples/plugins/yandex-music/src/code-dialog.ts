@@ -19,7 +19,7 @@ export function showCodeDialog(options: { title: string; description: string; co
   const open = ref(true)
   const copied = ref(false)
   const host = document.createElement('div')
-  document.body.appendChild(host)
+  document.body.append(host)
 
   const close = () => {
     if (!open.value) return

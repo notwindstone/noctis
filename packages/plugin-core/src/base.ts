@@ -71,17 +71,19 @@ export class PluginBase<HookName extends string = string> {
   subscribe(event: unknown, callback: PluginCallback): this {
     const parsed = this.parseEvent(event)
     switch (parsed.kind) {
-      case 'lifecycle':
+      case 'lifecycle': {
         this.lifecycle[parsed.slot] = callback
         break
+      }
       case 'hook': {
         const list = this.hookRegistry.points[parsed.id][parsed.timing]
         if (parsed.position === 'start') list.unshift(callback as HookFunction)
         else list.push(callback as HookFunction)
         break
       }
-      case 'other':
+      case 'other': {
         if (!this.subscribeOther(event, callback)) throw new TypeError(`Unknown event "${String(event)}"`)
+      }
     }
     return this
   }
@@ -89,17 +91,19 @@ export class PluginBase<HookName extends string = string> {
   unsubscribe(event: unknown, callback: PluginCallback): this {
     const parsed = this.parseEvent(event)
     switch (parsed.kind) {
-      case 'lifecycle':
+      case 'lifecycle': {
         this.lifecycle[parsed.slot] = () => {}
         break
+      }
       case 'hook': {
         const list = this.hookRegistry.points[parsed.id][parsed.timing]
         const index = list.indexOf(callback as HookFunction)
         if (index !== -1) list.splice(index, 1)
         break
       }
-      case 'other':
+      case 'other': {
         this.unsubscribeOther(event, callback)
+      }
     }
     return this
   }

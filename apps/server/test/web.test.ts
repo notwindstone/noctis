@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import nodePath from 'node:path'
 import { webClient } from '../src/web'
 
 let dir: string
@@ -9,12 +9,12 @@ let serve: ReturnType<typeof webClient>
 const get = (path: string, method = 'GET') => serve(new Request(`http://noctis.test${path}`, { method }))
 
 beforeAll(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'noctis-web-'))
-  await mkdir(join(dir, 'assets'), { recursive: true })
-  await writeFile(join(dir, 'index.html'), '<!doctype html><html><head><title>Noctis</title></head><body></body></html>')
-  await writeFile(join(dir, 'assets', 'index-abc.js'), 'console.log(1)')
-  await writeFile(join(dir, 'favicon.svg'), '<svg/>')
-  await writeFile(join(tmpdir(), 'noctis-secret.txt'), 'secret')
+  dir = await mkdtemp(nodePath.join(tmpdir(), 'noctis-web-'))
+  await mkdir(nodePath.join(dir, 'assets'), { recursive: true })
+  await writeFile(nodePath.join(dir, 'index.html'), '<!doctype html><html><head><title>Noctis</title></head><body></body></html>')
+  await writeFile(nodePath.join(dir, 'assets', 'index-abc.js'), 'console.log(1)')
+  await writeFile(nodePath.join(dir, 'favicon.svg'), '<svg/>')
+  await writeFile(nodePath.join(tmpdir(), 'noctis-secret.txt'), 'secret')
   serve = webClient(dir)
 })
 
@@ -43,17 +43,18 @@ describe('web client', () => {
 
   test('a rebuild is picked up without a restart', async () => {
     expect(await (await get('/'))!.text()).toContain('<title>Noctis</title>')
-    await writeFile(join(dir, 'index.html'), '<!doctype html><html><head><title>Rebuilt</title></head><body></body></html>')
+    await writeFile(nodePath.join(dir, 'index.html'), '<!doctype html><html><head><title>Rebuilt</title></head><body></body></html>')
     // Make sure the modification time moves even on coarse-grained file systems.
     const later = new Date(Date.now() + 5000)
-    await utimes(join(dir, 'index.html'), later, later)
+    await utimes(nodePath.join(dir, 'index.html'), later, later)
     expect(await (await get('/'))!.text()).toContain('<title>Rebuilt</title>')
   })
 
   test("can't escape the build directory", async () => {
     for (const path of ['/../noctis-secret.txt', '/%2e%2e/noctis-secret.txt', '/assets/../../noctis-secret.txt']) {
       const response = await get(path)
-      expect(response === null || !(await response.text()).includes('secret')).toBe(true)
+      const text = response ? await response.text() : ''
+      expect(text).not.toContain('secret')
     }
   })
 })

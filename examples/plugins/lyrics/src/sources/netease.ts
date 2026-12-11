@@ -55,10 +55,10 @@ export const netease: LyricsSource = {
 
     const yrc = data.yrc?.lyric ? parseYrc(data.yrc.lyric) : []
     const lrc = data.lrc?.lyric ? parseLrc(data.lrc.lyric) : []
-    const lines = dropCredits(yrc.length ? yrc : lrc)
+    const lines = dropCredits(yrc.length > 0 ? yrc : lrc)
     // "暂无歌词" ("no lyrics yet") is a placeholder, not a lyric.
     if (lines.length === 0 || (lines.length === 1 && /暂无歌词|纯音乐/.test(lines[0].text))) {
-      return lines.length && /纯音乐/.test(lines[0].text) ? ({ source: 'netease', sourceName: 'NetEase', lines: [], sync: 'none', instrumental: true } satisfies Lyrics) : null
+      return lines.length > 0 && /纯音乐/.test(lines[0].text) ? ({ source: 'netease', sourceName: 'NetEase', lines: [], sync: 'none', instrumental: true } satisfies Lyrics) : null
     }
 
     let translated = 0
@@ -75,7 +75,7 @@ export const netease: LyricsSource = {
       source: 'netease',
       sourceName: 'NetEase',
       lines: finishTimes(lines, winner.duration),
-      sync: yrc.length ? 'word' : 'line',
+      sync: yrc.length > 0 ? 'word' : 'line',
       // NetEase's own translations are Chinese, whatever the song's language.
       translationLang: translated ? 'zh' : undefined,
     }

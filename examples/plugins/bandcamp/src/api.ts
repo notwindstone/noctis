@@ -120,7 +120,8 @@ export interface EmbedAlbum {
 /** art at a size: f4.bcbits.com/img/<art_id>_<size>.jpg */
 export function artAt(artId: number | string | null | undefined, size = 700): string | undefined {
   if (!artId) return undefined
-  const bucket = size <= 200 ? 7 : size <= 400 ? 9 : size <= 700 ? 10 : 16
+  const largeBucket = size <= 700 ? 10 : 16
+  const bucket = size <= 200 ? 7 : (size <= 400 ? 9 : largeBucket)
   return `https://f4.bcbits.com/img/a${artId}_${bucket}.jpg`
 }
 
@@ -204,8 +205,8 @@ export async function artistDisco(subdomain: string): Promise<ArtistDisco> {
   if (albums.length === 0) {
     for (const match of html.matchAll(/href="(\/(?:album|track)\/[a-z0-9-]+)"/g)) {
       const href = match[1]
-      const numeric = new RegExp(`"${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[\\s\\S]{0,600}?data-item-id="(?:album|track)-(\\d+)"`).exec(html)
-        ?? new RegExp(`data-item-id="(?:album|track)-(\\d+)"[\\s\\S]{0,600}?"${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`).exec(html)
+      const numeric = new RegExp(`"${href.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}"[\\s\\S]{0,600}?data-item-id="(?:album|track)-(\\d+)"`).exec(html)
+        ?? new RegExp(`data-item-id="(?:album|track)-(\\d+)"[\\s\\S]{0,600}?"${href.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}"`).exec(html)
       if (numeric && !seen.has(numeric[1])) {
         seen.add(numeric[1])
         albums.push({ id: numeric[1], kind: href.startsWith('/album') ? 'album' : 'track', title: href.split('/').pop()!.replace(/-/g, ' ') })

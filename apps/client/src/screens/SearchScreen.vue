@@ -91,8 +91,8 @@ async function run(text = query.value) {
   result.value = null
   try {
     result.value = await search(trimmed, filter.value)
-  } catch (cause) {
-    error.value = describeError(cause)
+  } catch (error_) {
+    error.value = describeError(error_)
   } finally {
     loading.value = false
   }

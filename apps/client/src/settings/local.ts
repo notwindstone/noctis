@@ -107,7 +107,12 @@ export function defineLocalSettings() {
           return !hasMediaStore
         },
       }),
-      { id: 'folders-header', type: 'header', get title() { return hasMediaStore ? 'Extra folders' : 'Folders' }, get hidden() { return folderRows.length === 0 } },
+      {
+        id: 'folders-header',
+        type: 'header',
+        get title() { return hasMediaStore ? 'Extra folders' : 'Folders' },
+        get hidden() { return folderRows.length === 0 },
+      },
       group('folders', folderRows),
       group('actions', [
         {
@@ -116,7 +121,7 @@ export function defineLocalSettings() {
           get title() {
             return hasMediaStore ? 'Add a folder the scan missed' : 'Add a folder'
           },
-          description: hasMediaStore ? 'For music Android doesn\'t index, like folders with a .nomedia file' : nativeMusic ? 'Pick a folder in Files' : 'Your browser asks which folder',
+          description: hasMediaStore ? 'For music Android doesn\'t index, like folders with a .nomedia file' : (nativeMusic ? 'Pick a folder in Files' : 'Your browser asks which folder'),
           get disabled() {
             return !canAddFolders || scanning.value
           },

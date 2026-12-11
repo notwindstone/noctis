@@ -20,39 +20,40 @@ interface Item {
 }
 
 /** Lines plus instrumental breaks (empty lines, long gaps, a long intro). */
+const dots = (start: number, end: number, key: string): Item => ({
+  key,
+  kind: 'dots',
+  src: -1,
+  start,
+  end,
+  line: { start, end, text: '', interlude: true },
+})
+
 function buildItems(lyrics: Lyrics | null): Item[] {
   if (!lyrics) return []
   const items: Item[] = []
   const synced = lyrics.sync !== 'none'
 
-  const dots = (start: number, end: number, key: string): Item => ({
-    key,
-    kind: 'dots',
-    src: -1,
-    start,
-    end,
-    line: { start, end, text: '', interlude: true },
-  })
 
   let lastEnd = 0
-  lyrics.lines.forEach((line, src) => {
+  for (const [src, line] of lyrics.lines.entries()) {
     if (!synced) {
       items.push({ key: `p${src}`, kind: 'line', src, start: -1, end: -1, line })
-      return
+      continue
     }
     if (!line.text.trim()) {
       if (settings.interludes && line.end - line.start > 1) items.push(dots(line.start, line.end, `d${src}`))
       lastEnd = Math.max(lastEnd, line.end)
-      return
+      continue
     }
-    if (line.bg && !settings.bgVocals) return
+    if (line.bg && !settings.bgVocals) continue
     if (!line.bg && settings.interludes && line.start - lastEnd >= settings.interludeMin) {
       const previous = items[items.length - 1]
       if (!previous || previous.kind !== 'dots') items.push(dots(lastEnd, line.start, `g${src}`))
     }
     items.push({ key: `l${src}`, kind: line.bg ? 'bg' : 'line', src, start: line.start, end: line.end, line })
     if (!line.bg) lastEnd = Math.max(lastEnd, line.end)
-  })
+  }
   return items
 }
 
@@ -60,13 +61,13 @@ function buildItems(lyrics: Lyrics | null): Item[] {
 function groupWords(line: Line, hWord: (index: number, text: string) => unknown) {
   const groups: unknown[][] = []
   let current: unknown[] = []
-  line.words!.forEach((word, index) => {
+  for (const [index, word] of line.words!.entries()) {
     current.push(hWord(index, word.text))
     if (/\s$/.test(word.text) || /^\s/.test(line.words![index + 1]?.text ?? '') || index === line.words!.length - 1) {
       groups.push(current)
       current = []
     }
-  })
+  }
   return groups.map((children) => h('span', { class: 'lyr-group' }, children as never))
 }
 
@@ -80,6 +81,14 @@ interface Row {
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
+
+function message(text: string, spinner = false) {
+  return h('div', { class: 'lyr-message' }, [spinner ? h('div', { class: 'lyr-spinner' }) : null, h('span', text)])
+}
+
+function sub(text: string | null | undefined, kind: 'roman' | 'trans') {
+  return text ? h('span', { class: ['lyr-sub', kind === 'roman' ? 'lyr-roman' : 'lyr-trans'] }, text) : null
+}
 
 export const LyricsPane = defineComponent({
   name: 'LyricsPane',
@@ -109,17 +118,24 @@ export const LyricsPane = defineComponent({
     function collect() {
       const track$ = track.value
       if (!track$) return
-      const els = Array.from(track$.querySelectorAll<HTMLElement>('[data-i]'))
+      const els = [...track$.querySelectorAll<HTMLElement>('[data-i]')]
       rows = els.map((el) => {
         const item = items.value[Number(el.dataset.i)]
-        const spans = Array.from(el.querySelectorAll<HTMLElement>('.lyr-word'))
-        const timings = item?.line.words?.length ? item.line.words : item ? [{ start: item.start, end: item.end, text: '' }] : []
+        const spans = [...el.querySelectorAll<HTMLElement>('.lyr-word')]
+        const timings = item?.line.words?.length ? item.line.words : (item ? [{ start: item.start, end: item.end, text: '' }] : [])
         return {
           el,
           words: spans.map((span, index) => ({ el: span, start: timings[index]?.start ?? 0, end: timings[index]?.end ?? 0 })),
         }
       })
       measure()
+      // Translation and romanization can change line heights. Re-anchor the existing line
+      // immediately so enrichment never causes a visible jump back to the top.
+      if (current >= 0 && tops[current] !== undefined) {
+        pos = clamp(tops[current] - settings.anchor * viewportHeight + manual, 0, maxPos())
+        vel = 0
+        track$.style.transform = `translate3d(0, ${(-pos).toFixed(2)}px, 0)`
+      }
       lastSignature = ''
       wake()
     }
@@ -182,10 +198,10 @@ export const LyricsPane = defineComponent({
       lastSignature = signature
       current = next
       activeSet = act
-      for (let i = 0; i < rows.length; i++) {
-        const el = rows[i].el
+      for (const [i, row] of rows.entries()) {
+        const el = row.el
         const isActive = act.includes(i)
-        const distance = isActive ? 0 : act.length ? Math.min(...act.map((a) => Math.abs(a - i))) : Math.abs(i - Math.max(next, 0)) + 1
+        const distance = isActive ? 0 : (act.length > 0 ? Math.min(...act.map((a) => Math.abs(a - i))) : Math.abs(i - Math.max(next, 0)) + 1)
         el.classList.toggle('is-active', isActive)
         el.classList.toggle('is-near', !isActive && distance === 1)
         el.style.setProperty('--d', String(Math.min(distance, 6)))
@@ -203,12 +219,12 @@ export const LyricsPane = defineComponent({
         const lit = activeSet.includes(i)
         for (const word of row.words) {
           const span = Math.max(word.end - word.start, 0.05)
-          const p = lit ? clamp((t - word.start) / span, 0, 1) : t >= word.end ? 1 : 0
+          const p = lit ? clamp((t - word.start) / span, 0, 1) : (t >= word.end ? 1 : 0)
           word.el.style.setProperty('--p', p.toFixed(3))
           word.el.classList.toggle('is-singing', lit && p > 0 && p < 1)
         }
       }
-      painted = activeSet.slice()
+      painted = [...activeSet]
     }
 
     /* ---------- scrolling: a spring, with later lines trailing the first ---------- */
@@ -219,6 +235,7 @@ export const LyricsPane = defineComponent({
     let history: { at: number; pos: number }[] = []
     const scrolling = ref(false)
     let resumeTimer: ReturnType<typeof setTimeout> | undefined
+    let suppressTap = false
 
     function maxPos() {
       return Math.max(0, trackHeight - viewportHeight)
@@ -289,11 +306,11 @@ export const LyricsPane = defineComponent({
       const moving = !resting || history.some((sample) => Math.abs(sample.pos - pos) > 0.3)
       if (stagger > 0 && moving) {
         wrote = true
-        for (let i = 0; i < rows.length; i++) {
+        for (const [i, row] of rows.entries()) {
           const rel = i - Math.max(current, 0)
           const lag = rel > 0 ? Math.min(rel, 10) * stagger : 0
           const extra = lag ? pos - posAt(now - lag) : 0
-          rows[i].el.style.transform = Math.abs(extra) > 0.05 ? `translate3d(0, ${extra.toFixed(2)}px, 0)` : ''
+          row.el.style.transform = Math.abs(extra) > 0.05 ? `translate3d(0, ${extra.toFixed(2)}px, 0)` : ''
         }
       } else if (wrote) {
         wrote = false
@@ -306,7 +323,7 @@ export const LyricsPane = defineComponent({
 
     let raf = 0
     let last = 0
-    let lastT = NaN
+    let lastT = Number.NaN
     let running = false
 
     function visible() {
@@ -339,7 +356,7 @@ export const LyricsPane = defineComponent({
         const dots = rows[i]?.el.querySelectorAll<HTMLElement>('.lyr-dot')
         if (!dots) continue
         const p = clamp((t - item.start) / Math.max(item.end - item.start, 0.1), 0, 1)
-        dots.forEach((dot, k) => dot.style.setProperty('--o', String(0.28 + 0.72 * clamp(p * 3 - k, 0, 1))))
+        for (const [index, dot] of dots.entries()) dot.style.setProperty('--o', String(0.28 + 0.72 * clamp(p * 3 - index, 0, 1)))
       }
     }
 
@@ -368,16 +385,18 @@ export const LyricsPane = defineComponent({
     }
 
     function onWheel(event: WheelEvent) {
-      if (!full.value || plain.value) return
+      if (plain.value || (!full.value && !ui.playerExpanded.value)) return
       event.preventDefault()
       manual = clampManual(manual + event.deltaY)
+      suppressTap = true
       holdManual()
     }
 
     let down: { x: number; y: number; at: number; lastY: number; lastAt: number; speed: number; moved: boolean } | null = null
 
     function onPointerDown(event: PointerEvent) {
-      if (!full.value || plain.value) return
+      if (plain.value || (!full.value && !ui.playerExpanded.value)) return
+      suppressTap = false
       down = { x: event.clientX, y: event.clientY, at: performance.now(), lastY: event.clientY, lastAt: performance.now(), speed: 0, moved: false }
       viewport.value?.setPointerCapture(event.pointerId)
     }
@@ -402,6 +421,7 @@ export const LyricsPane = defineComponent({
       if (gesture.moved) {
         // A flick keeps going a little.
         manual = clampManual(manual - gesture.speed * 220)
+        suppressTap = true
         holdManual()
         return
       }
@@ -412,6 +432,7 @@ export const LyricsPane = defineComponent({
         scrolling.value = false
         clearTimeout(resumeTimer)
         player.seek(Math.max(0, item.start - (view.offset + settings.lead) / 1000))
+        suppressTap = true
         wake()
       }
     }
@@ -453,9 +474,6 @@ export const LyricsPane = defineComponent({
 
     /* ---------- drawing ---------- */
 
-    function sub(text: string | null | undefined, kind: 'roman' | 'trans') {
-      return text ? h('span', { class: ['lyr-sub', kind === 'roman' ? 'lyr-roman' : 'lyr-trans'] }, text) : null
-    }
 
     function renderItem(item: Item, index: number) {
       const classes = ['lyr-line']
@@ -470,7 +488,7 @@ export const LyricsPane = defineComponent({
       const { line } = item
       if (item.kind === 'bg') classes.push('is-bg')
       if (line.agent === 'right') classes.push('is-right')
-      if (!plain.value && full.value) classes.push('is-seekable')
+       if (!plain.value) classes.push('is-seekable')
 
       let main: unknown
       if (plain.value || (!settings.wordFill && !settings.lineFill)) {
@@ -490,17 +508,13 @@ export const LyricsPane = defineComponent({
       ])
     }
 
-    function message(text: string, spinner = false) {
-      return h('div', { class: 'lyr-message' }, [spinner ? h('div', { class: 'lyr-spinner' }) : null, h('span', text)])
-    }
 
     return () => {
-      const song = player.currentSong.value
       const lyrics = view.lyrics
       const style: Record<string, string> = {
         '--lyr-weight': String(settings.fontWeight),
         '--lyr-align': settings.align,
-        '--lyr-origin': settings.align === 'left' ? 'left center' : settings.align === 'right' ? 'right center' : 'center',
+        '--lyr-origin': settings.align === 'left' ? 'left center' : (settings.align === 'right' ? 'right center' : 'center'),
         '--lyr-inactive-opacity': String(settings.inactiveOpacity),
         '--lyr-inactive-scale': settings.focus ? String(settings.inactiveScale) : '1',
         '--lyr-blur-step': `${settings.blur / 3}px`,
@@ -510,24 +524,6 @@ export const LyricsPane = defineComponent({
         '--lyr-sub-scale': String(settings.subLineScale),
         fontSize: `${settings.textSize * 100}%`,
       }
-      const hue = player.currentHue.value
-
-      const background = h('div', { class: 'lyr-bg', 'aria-hidden': 'true' }, [
-        settings.background === 'artwork' && song
-          ? h('div', { class: ['lyr-bg-art', settings.backgroundMotion && !reduced.value ? 'is-moving' : ''] }, [
-              h(Noctis.C.Thumb, { src: song.thumbnail, size: 160, eager: true, shape: 'square' }),
-            ])
-          : settings.background === 'gradient'
-            ? h('div', {
-                style: {
-                  position: 'absolute',
-                  inset: '0',
-                  background: `linear-gradient(160deg, hsl(${hue ?? 260} 55% 30%), hsl(${((hue ?? 260) + 55) % 360} 60% 14%))`,
-                },
-              })
-            : null,
-      ])
-
       let body: unknown
       if (!lyrics) {
         body =
@@ -564,7 +560,6 @@ export const LyricsPane = defineComponent({
           class: [
             'lyr-pane',
             `lyr-${props.mode}`,
-            settings.background === 'plain' ? 'lyr-plain-bg' : '',
             settings.focus ? '' : 'lyr-no-focus',
             settings.blur > 0 ? '' : 'lyr-no-blur',
             scrolling.value ? 'lyr-scrolling' : '',
@@ -572,12 +567,12 @@ export const LyricsPane = defineComponent({
           ],
           style,
           onClick: () => {
-            if (!full.value) emit('tap')
+            if (!full.value && !suppressTap) emit('tap')
+            suppressTap = false
           },
         },
-        [background, body as never],
+        [body as never],
       )
     }
   },
 })
-

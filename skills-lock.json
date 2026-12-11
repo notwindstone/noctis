@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "material-design-3-ui": {
+      "commit": "82783f76de4a5b08a60421cae935cf8de7ca1ee8",
+      "computedHash": "5627ed1ae4bf90b21b3a426dc413696599902b4825d6332994ec0241988ddf15",
+      "installMode": "copy",
+      "skillPath": "SKILL.md",
+      "source": "skydashnet/material-design-3-ui-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

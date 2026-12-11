@@ -35,7 +35,7 @@ function toDeezerSong(track: Raw): Song {
 
 export async function deezerSearch(query: string): Promise<Song[]> {
   const response = await http.request(`https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=25`, { headers: { accept: 'application/json' } })
-  return (((response.data as Raw)?.data ?? []) as Raw[]).filter((track) => track.readable !== false).map(toDeezerSong)
+  return (((response.data as Raw)?.data ?? []) as Raw[]).filter((track) => track.readable !== false).map((track) => toDeezerSong(track))
 }
 
 async function isrcOf(song: Song): Promise<string> {
@@ -57,7 +57,7 @@ export async function deezerStream(song: Song, efficient: boolean): Promise<Stre
     // A one-byte request: is the instance up, and does it have this track?
     const probe = await http.request(url, { headers: { range: 'bytes=0-0' } }).catch(() => null)
     if (probe && (probe.status === 200 || probe.status === 206)) {
-      return { url, mimeType: efficient ? 'audio/mpeg' : 'audio/flac', bitrate: efficient ? 320_000 : 0, expiresAt: Date.now() + 3600_000 }
+      return { url, mimeType: efficient ? 'audio/mpeg' : 'audio/flac', bitrate: efficient ? 320_000 : 0, expiresAt: Date.now() + 3_600_000 }
     }
   }
   throw new StreamError("Your Deezer instances couldn't play this track")

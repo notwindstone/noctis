@@ -16,10 +16,10 @@ export function md5(text: string): string {
   view.setUint32(length - 8, (bytes.length * 8) >>> 0, true)
   view.setUint32(length - 4, Math.floor((bytes.length * 8) / 2 ** 32), true)
 
-  let a0 = 0x67452301
-  let b0 = 0xefcdab89
-  let c0 = 0x98badcfe
-  let d0 = 0x10325476
+  let a0 = 0x67_45_23_01
+  let b0 = 0xEF_CD_AB_89
+  let c0 = 0x98_BA_DC_FE
+  let d0 = 0x10_32_54_76
   for (let offset = 0; offset < length; offset += 64) {
     let a = a0
     let b = b0
@@ -52,5 +52,5 @@ export function md5(text: string): string {
     c0 = (c0 + c) >>> 0
     d0 = (d0 + d) >>> 0
   }
-  return [a0, b0, c0, d0].map((word) => Array.from({ length: 4 }, (_, i) => ((word >>> (i * 8)) & 0xff).toString(16).padStart(2, '0')).join('')).join('')
+  return [a0, b0, c0, d0].map((word) => Array.from({ length: 4 }, (_, i) => ((word >>> (i * 8)) & 0xFF).toString(16).padStart(2, '0')).join('')).join('')
 }

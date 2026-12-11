@@ -58,7 +58,7 @@ function toItem(list: StoredPlaylist): Playlist {
 }
 
 /** Newest change first. */
-export const localPlaylistItems = computed<Playlist[]>(() => [...localLists.value].sort((a, b) => b.changed - a.changed).map(toItem))
+export const localPlaylistItems = computed<Playlist[]>(() => [...localLists.value].sort((a, b) => b.changed - a.changed).map((entry) => toItem(entry)))
 
 export function localPlaylistPage(id: string): CollectionPage {
   const list = localLists.value.find((item) => item.id === id)
@@ -121,7 +121,7 @@ export function serverPlaylistItem(playlist: SubsonicPayload): Playlist {
 
 export async function serverPlaylists(): Promise<Playlist[]> {
   const body = await subsonic('getPlaylists')
-  return ((body.playlists?.playlist ?? []) as SubsonicPayload[]).map(serverPlaylistItem)
+  return ((body.playlists?.playlist ?? []) as SubsonicPayload[]).map((playlist) => serverPlaylistItem(playlist))
 }
 
 async function createServer(name: string, songs: Song[]): Promise<string> {
@@ -134,7 +134,8 @@ async function addServer(id: string, songs: Song[]) {
 }
 
 async function removeServer(id: string, songId: string) {
-  const entries = ((await subsonic('getPlaylist', { id })).playlist?.entry ?? []) as SubsonicPayload[]
+  const reply = await subsonic('getPlaylist', { id })
+  const entries = (reply.playlist?.entry ?? []) as SubsonicPayload[]
   const index = entries.findIndex((entry) => entry.id === songId)
   if (index === -1) return
   await subsonic('updatePlaylist', { playlistId: id, songIndexToRemove: [String(index)] })
@@ -180,7 +181,7 @@ async function create(kind: Kind, name: string, songs: Song[]) {
     return
   }
   try {
-    await createServer(name, songs.filter(isServerSong))
+    await createServer(name, songs.filter((song) => isServerSong(song)))
     changed()
     notify(`Created "${name.trim()}" on the server`)
   } catch (error) {
@@ -190,7 +191,7 @@ async function create(kind: Kind, name: string, songs: Song[]) {
 
 /** "New playlist": on this device, or on the server when you're signed in to one. */
 export function newPlaylistDialog(songs: Song[] = []) {
-  const onServer = serverWritable.value && songs.every(isServerSong)
+  const onServer = serverWritable.value && songs.every((song) => isServerSong(song))
   if (!onServer) return askName('New playlist', '', 'Create', (name) => create('local', name, songs))
   showChoice({
     title: 'New playlist',
@@ -208,9 +209,12 @@ export async function addToPlaylistDialog(songs: Song[]) {
   songs = dedupe(songs)
   if (songs.length === 0) return notify('There is nothing to add')
 
-  const onServer = serverWritable.value && songs.every(isServerSong)
+  const onServer = serverWritable.value && songs.every((song) => isServerSong(song))
   let remote: Playlist[] = []
-  if (onServer) remote = (await serverPlaylists().catch(() => [])).filter((list) => list.editable)
+  if (onServer) {
+    const playlists = await serverPlaylists().catch(() => [])
+    remote = playlists.filter((list) => list.editable)
+  }
 
   showChoice({
     title: songs.length === 1 ? 'Add to playlist' : `Add ${plural(songs.length)} to a playlist`,

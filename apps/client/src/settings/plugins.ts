@@ -441,7 +441,7 @@ export function definePluginSettings() {
   watch(
     installedPlugins,
     (plugins) => {
-      const ids = new Set(plugins.map(sectionId))
+      const ids = new Set(plugins.map((plugin) => sectionId(plugin)))
       for (const id of Object.keys(Rows)) {
         if (id.startsWith('plugin:') && !ids.has(id)) removeSection(id)
       }
@@ -572,7 +572,7 @@ function defineCollectionsSection() {
             },
             get value() {
               const status = statusOf(entry)
-              return status === 'current' ? 'Installed' : status === 'update' ? 'Update' : 'Install'
+              return status === 'current' ? 'Installed' : (status === 'update' ? 'Update' : 'Install')
             },
             onClick: () => (statusOf(entry) === 'current' ? undefined : installListed(entry)),
           })
@@ -604,7 +604,7 @@ function defineCollectionsSection() {
 
   // Which collections there are and whether their lists are loaded decide the shape; installs only change row values (getters).
   watch(
-    () => [collections.value.map((item) => `${item.url}\n${item.name}`).join(), Object.entries(states).map(([url, state]) => `${url}:${state.status}`).join()],
+    () => [collections.value.map((item) => `${item.url}\n${item.name}`).join(","), Object.entries(states).map(([url, state]) => `${url}:${state.status}`).join(",")],
     rebuild,
     { immediate: true },
   )

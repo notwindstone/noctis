@@ -131,7 +131,8 @@ async function discoverClientId(): Promise<string> {
   if (inline) return inline
   const scripts = [...html.matchAll(/<script[^>]+src="(https:\/\/a-v2\.sndcdn\.com\/assets\/[^"]+\.js)"/g)].map((match) => match[1]).reverse()
   for (const script of scripts) {
-    const body = String((await http.request(script)).data ?? '')
+    const response = await http.request(script)
+    const body = String(response.data ?? '')
     const found = /client_id:"([A-Za-z0-9]{32})"/.exec(body)?.[1]
     if (found) return found
   }
@@ -139,7 +140,7 @@ async function discoverClientId(): Promise<string> {
 }
 
 async function currentClientId(refresh = false): Promise<string> {
-  if (!refresh && clientId && Date.now() - clientId.at < 7 * 24 * 3600_000) return clientId.id
+  if (!refresh && clientId && Date.now() - clientId.at < 7 * 24 * 3_600_000) return clientId.id
   discovering ??= discoverClientId()
     .then((id) => {
       clientId = { id, at: Date.now() }
@@ -195,7 +196,7 @@ export async function api<T = Raw>(path: string, params: Record<string, string |
 /** Artwork at a size: sndcdn URLs end in -large (100px), -t300x300, -t500x500… */
 export function artworkAt(url: string | null | undefined, size = 500): string | undefined {
   if (!url) return undefined
-  const variant = size <= 100 ? 'large' : size <= 300 ? 't300x300' : 't500x500'
+  const variant = size <= 100 ? 'large' : (size <= 300 ? 't300x300' : 't500x500')
   return url.replace(/-(large|t\d+x\d+|crop|original|small|tiny|badge|mini)\.(jpg|png)$/, `-${variant}.$2`)
 }
 
@@ -328,6 +329,7 @@ export async function tracksByIds(ids: (number | string)[]): Promise<Raw[]> {
 export async function fullTracks(tracks: Raw[]): Promise<Raw[]> {
   const missing = tracks.filter((track) => !isFull(track)).map((track) => track.id)
   if (missing.length === 0) return tracks
-  const fetched = new Map((await tracksByIds(missing)).map((track) => [String(track.id), track]))
+  const result = await tracksByIds(missing)
+  const fetched = new Map(result.map((track) => [String(track.id), track]))
   return tracks.map((track) => (isFull(track) ? track : fetched.get(String(track.id)))).filter(Boolean) as Raw[]
 }

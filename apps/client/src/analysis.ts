@@ -17,7 +17,7 @@ import { audioElement, isPlaying } from './player'
 const FFT_SIZE = 512
 /** Band edges are spaced evenly on a log scale between these two frequencies. */
 const LOW_HZ = 40
-const HIGH_HZ = 14000
+const HIGH_HZ = 14_000
 const DEFAULT_FPS = 30
 
 export interface AnalysisOptions {

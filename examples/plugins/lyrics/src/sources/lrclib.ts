@@ -19,7 +19,7 @@ function toLyrics(entry: Entry): Lyrics | null {
   if (entry.instrumental) return { ...base, lines: [], sync: 'none', instrumental: true }
   if (entry.syncedLyrics) {
     const lines = parseLrc(entry.syncedLyrics)
-    if (lines.length) return { ...base, lines: finishTimes(lines, entry.duration), sync: lines.some((line) => line.words?.length) ? 'word' : 'line' }
+    if (lines.length > 0) return { ...base, lines: finishTimes(lines, entry.duration), sync: lines.some((line) => line.words?.length) ? 'word' : 'line' }
   }
   if (entry.plainLyrics) return { ...base, lines: parsePlain(entry.plainLyrics), sync: 'none' }
   return null
@@ -40,7 +40,7 @@ export const lrclib: LyricsSource = {
     if (query.duration) params.set('duration', String(Math.round(query.duration)))
 
     // The exact lookup is the cheap, precise one.
-    if (query.artists.length && query.duration) {
+    if (query.artists.length > 0 && query.duration) {
       const exact = await http(`${BASE}/get?${params}`)
       if (exact.status === 200 && typeof exact.data === 'object' && exact.data) {
         const lyrics = toLyrics(exact.data as Entry)

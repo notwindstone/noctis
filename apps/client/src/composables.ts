@@ -61,8 +61,8 @@ export function useAsync<T>(fetcher: () => Promise<T>) {
     try {
       const result = await fetcher()
       if (current === token) data.value = result
-    } catch (cause) {
-      if (current === token) error.value = describeError(cause)
+    } catch (error_) {
+      if (current === token) error.value = describeError(error_)
     } finally {
       if (current === token) loading.value = false
     }

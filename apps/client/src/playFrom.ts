@@ -179,7 +179,7 @@ function defaultOption(song: Song): PlaybackOption {
     label: services[service]?.name ?? (fromServer ? 'Server' : service),
     description: fromServer ? 'Its best source, picked by the server' : 'Where this song comes from',
     available: Boolean(services[service]?.streams),
-    target: fromServer ? undefined : service === DEVICE_SERVICE ? 'device' : `own:${service}`,
+    target: fromServer ? undefined : (service === DEVICE_SERVICE ? 'device' : `own:${service}`),
     group: fromServer ? 'server' : 'own',
     resolve: (efficient) => request(service, 'streams.resolve', { song, efficient }),
   }
@@ -197,7 +197,7 @@ export function deviceOption(song: Song): PlaybackOption | null {
     available: true,
     target: 'device',
     group: 'own',
-    resolve: async () => ({ url: await localTrackUrl(track), mimeType: track.mimeType ?? 'audio/mpeg', bitrate: (track.bitrate ?? 0) * 1000, contentLength: track.size, expiresAt: Date.now() + 24 * 3600_000 }),
+    resolve: async () => ({ url: await localTrackUrl(track), mimeType: track.mimeType ?? 'audio/mpeg', bitrate: (track.bitrate ?? 0) * 1000, contentLength: track.size, expiresAt: Date.now() + 24 * 3_600_000 }),
   }
 }
 
@@ -254,9 +254,11 @@ export async function playbackOptions(song: Song, onProgress?: (options: Playbac
  * When the usual way can't play a song (no audio on the server, a service that refuses
  * it): another available option, this device first, then yours, then a server's.
  */
+const fallbackOrder = (option: PlaybackOption) => (option.id === 'device' ? 0 : ((option.group ?? 'own') === 'own' ? 1 : 2))
+
 export async function resolveFallback(song: Song, efficient: boolean, failed: unknown): Promise<StreamInfo> {
-  const order = (option: PlaybackOption) => (option.id === 'device' ? 0 : (option.group ?? 'own') === 'own' ? 1 : 2)
-  const others = (await playbackOptions(song)).filter((option) => option.available && option.id !== 'default').sort((a, b) => order(a) - order(b))
+  const options = await playbackOptions(song)
+  const others = options.filter((option) => option.available && option.id !== 'default').sort((a, b) => fallbackOrder(a) - fallbackOrder(b))
   for (const option of others) {
     try {
       return await option.resolve(efficient)
@@ -300,8 +302,7 @@ export function pickOption(song: Song, options: PlaybackOption[], preference: Pl
   }
   // The usual way can't play it: the fallback plays the first that can (resolveFallback's order).
   if (!available.some((option) => option.id === 'default')) {
-    const order = (option: PlaybackOption) => (option.id === 'device' ? 0 : (option.group ?? 'own') === 'own' ? 1 : 2)
-    const first = [...available].sort((a, b) => order(a) - order(b))[0]
+    const first = [...available].sort((a, b) => fallbackOrder(a) - fallbackOrder(b))[0]
     if (first) return first.id
   }
   return 'default'

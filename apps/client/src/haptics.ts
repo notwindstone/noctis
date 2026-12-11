@@ -1,7 +1,7 @@
 import { hasNoctisPlugin, Noctis, type HapticType } from './native'
 import { hapticsEnabled } from './preferences'
 
-export type { HapticType }
+export type { HapticType } from './native'
 
 /**
  * Semantic haptics. On Android these map to the platform's HapticFeedbackConstants

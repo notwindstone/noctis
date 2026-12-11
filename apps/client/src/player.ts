@@ -94,18 +94,19 @@ const RESUME_TIMEOUT_MS = 8000
  * ------------------------------------------------------------------ */
 
 let drmSession: MediaKeySession | null = null
+let drmKeys: MediaKeys | null = null
+let drmKeySystem = ''
 
-function closeDrm() {
+async function closeDrm() {
   const session = drmSession
   drmSession = null
-  if (!session) return
-  void session.close().catch(() => {})
+  if (session) await session.close().catch(() => {})
 }
 
 function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
   const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.codePointAt(i)!
   return bytes
 }
 
@@ -113,22 +114,22 @@ function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
 const DEFAULT_DRM_CODECS = ['audio/mp4; codecs="mp4a.40.2"', 'audio/mp4; codecs="mp4a.40.5"']
 
 /** The CDM asks for a license: POST its challenge, feed the answer back into the session. */
-async function answerLicense(event: MediaKeyMessageEvent, drm: NonNullable<StreamInfo['drm']>) {
+async function answerLicense(session: MediaKeySession, event: MediaKeyMessageEvent, drm: NonNullable<StreamInfo['drm']>) {
   const { status, bytes } = await requestBytes(drm.licenseUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/octet-stream', ...drm.licenseHeaders },
     body: event.message,
   })
   if (status < 200 || status >= 300 || bytes.byteLength === 0) throw new Error(`the license server answered HTTP ${status || 'none'}`)
-  await drmSession?.update(new Uint8Array(bytes))
+  if (drmSession === session) await session.update(new Uint8Array(bytes))
 }
 
 /** Attach MediaKeys for a DRM stream and open its session; throws when the device can't. */
 async function attachDrm(stream: StreamInfo) {
   const drm = stream.drm!
-  closeDrm()
+  await closeDrm()
   if (typeof navigator.requestMediaKeySystemAccess !== 'function') {
-    throw new Error('this device has no content decryption module')
+    throw new TypeError('this device has no content decryption module')
   }
   const codecs = drm.codecs ?? (stream.mimeType.includes('flac') ? ['audio/mp4; codecs="flac"', ...DEFAULT_DRM_CODECS] : DEFAULT_DRM_CODECS)
   const base: MediaKeySystemConfiguration = {
@@ -147,15 +148,23 @@ async function attachDrm(stream: StreamInfo) {
   } catch {
     throw new Error(`this device can't decrypt ${drm.system} audio`)
   }
-  const keys = await access.createMediaKeys()
-  await audio.setMediaKeys(keys)
-  if (drm.certificateUrl) {
-    const { bytes } = await requestBytes(drm.certificateUrl, { headers: drm.licenseHeaders })
-    if (bytes.byteLength > 0) await keys.setServerCertificate(new Uint8Array(bytes))
+  let keys = drmKeys
+  if (!keys || drmKeySystem !== drm.system) {
+    if (audio.mediaKeys) await audio.setMediaKeys(null).catch(() => {})
+    keys = await access.createMediaKeys()
+    await audio.setMediaKeys(keys)
+    drmKeys = keys
+    drmKeySystem = drm.system
+    if (drm.certificateUrl) {
+      const { bytes } = await requestBytes(drm.certificateUrl, { headers: drm.licenseHeaders })
+      if (bytes.byteLength > 0) await keys.setServerCertificate(new Uint8Array(bytes))
+    }
+  } else if (audio.mediaKeys !== keys) {
+    await audio.setMediaKeys(keys)
   }
   const session = keys.createSession('temporary')
   session.addEventListener('message', (event) => {
-    answerLicense(event, drm).catch((error) => {
+    answerLicense(session, event, drm).catch((error) => {
       writeLog('noctis', 'warn', `DRM license failed: ${(error as Error).message}`)
     })
   })
@@ -210,11 +219,15 @@ async function load(index: number, autoplay = true, reload = false) {
   retriedExpired = false
   if (!reload) cutOffRetries = 0
   currentStream = null
-  closeDrm()
   nowPlayingFrom.value = null
   pausedAt = Date.now()
   window.clearTimeout(resumeWatch)
   audio.pause()
+  // Release the old media pipeline before replacing its MediaKeys. Chromium's
+  // CDM rejects setMediaKeys(null) while the previous source is still attached.
+  audio.removeAttribute('src')
+  audio.load()
+  await closeDrm()
 
   updateMediaSession(song)
   if (!reload) {
@@ -651,7 +664,9 @@ function shuffleArray<T>(items: T[]): T[] {
   const copy = [...items]
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
-    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+    const swap = copy[i]
+    copy[i] = copy[j]
+    copy[j] = swap
   }
   return copy
 }
@@ -675,7 +690,7 @@ export function toggleShuffle() {
 }
 
 export function cycleRepeat() {
-  repeatMode.value = repeatMode.value === 'off' ? 'all' : repeatMode.value === 'all' ? 'one' : 'off'
+  repeatMode.value = repeatMode.value === 'off' ? 'all' : (repeatMode.value === 'all' ? 'one' : 'off')
 }
 
 /** Play an entire list shuffled. */

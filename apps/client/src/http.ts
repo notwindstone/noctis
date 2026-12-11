@@ -28,17 +28,17 @@ export async function request(
   init: { method?: string; headers?: Record<string, string>; body?: unknown } = {},
 ): Promise<HttpResponse> {
   const method = init.method ?? 'GET'
-  const headers = { ...(init.headers ?? {}) }
+  const headers = { ...init.headers }
   const body = init.body === undefined || typeof init.body === 'string' ? init.body : JSON.stringify(init.body)
   if (init.body !== undefined && typeof init.body !== 'string') headers['content-type'] ??= 'application/json'
 
   if (isNative) {
-    const isJson = /^application\/json/.test(headers['content-type'] ?? '')
+    const isJson = headers['content-type']?.startsWith('application/json') === true
     const response = await CapacitorHttp.request({
       url,
       method,
       headers,
-      data: body === undefined ? undefined : isJson ? JSON.parse(body as string) : body,
+      data: body === undefined ? undefined : (isJson ? JSON.parse(body as string) : body),
       responseType: 'text',
     })
     let data: unknown = response.data
@@ -61,16 +61,13 @@ export async function request(
   } catch {
     /* not JSON */
   }
-  const out: Record<string, string> = {}
-  response.headers.forEach((value, name) => {
-    out[name] = value
-  })
-  return { status: response.status, headers: out, data }
+  const responseHeaders = Object.fromEntries(response.headers)
+  return { status: response.status, headers: responseHeaders, data }
 }
 
 /** In the browser, hosts the dev server proxies go through `/__yt/<host>/<path>`. */
 function proxied(url: string): string {
-  return !isDesktop && /^https:\/\//.test(url) && PROXIED.test(url) ? url.replace(/^https:\/\//, '/__yt/') : url
+  return !isDesktop && url.startsWith('https://') && PROXIED.test(url) ? url.replace(/^https:\/\//, '/__yt/') : url
 }
 
 /**

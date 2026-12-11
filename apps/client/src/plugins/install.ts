@@ -90,7 +90,7 @@ export async function installFromFile(file: File): Promise<InstallResult> {
 function base64ToBytes(base64: string): Uint8Array {
   const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.codePointAt(i)!
   return bytes
 }
 
@@ -99,9 +99,9 @@ function isLocalHost(host: string): boolean {
   return (
     host === 'localhost' ||
     host.endsWith('.local') ||
-    /^127\./.test(host) ||
-    /^10\./.test(host) ||
-    /^192\.168\./.test(host) ||
+    host.startsWith('127.') ||
+    host.startsWith('10.') ||
+    host.startsWith('192.168.') ||
     /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
     host === '[::1]'
   )

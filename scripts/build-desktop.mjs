@@ -13,21 +13,21 @@
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, copyFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import path from 'node:path'
 import { homedir, platform } from 'node:os'
 
-const root = resolve(import.meta.dir, '..')
-const client = join(root, 'apps/client')
-const tauri = join(client, 'src-tauri')
-const out = join(root, 'builds')
-const version = JSON.parse(readFileSync(join(tauri, 'tauri.conf.json'), 'utf8')).version
+const root = path.resolve(import.meta.dir, '..')
+const client = path.join(root, 'apps/client')
+const tauri = path.join(client, 'src-tauri')
+const out = path.join(root, 'builds')
+const version = JSON.parse(readFileSync(path.join(tauri, 'tauri.conf.json'), 'utf8')).version
 
 // rustup's install folder isn't on the PATH of every shell (non-login ones, IDE terminals).
-process.env.PATH = `${join(homedir(), '.cargo', 'bin')}${platform() === 'win32' ? ';' : ':'}${process.env.PATH}`
+process.env.PATH = `${path.join(homedir(), '.cargo', 'bin')}${platform() === 'win32' ? ';' : ':'}${process.env.PATH}`
 
 const args = process.argv.slice(2)
 const tagAt = args.indexOf('--tag')
-const tag = tagAt >= 0 ? args.splice(tagAt, 2)[1] : ''
+const tag = tagAt === -1 ? '' : args.splice(tagAt, 2)[1]
 const host = { linux: 'linux', win32: 'windows', darwin: 'macos' }[platform()]
 const wanted = args.length > 0 ? args : [host]
 const suffix = tag ? `-${tag}` : ''
@@ -41,14 +41,14 @@ function run(command, argv, options = {}) {
 /** Files directly in `dir` (or below, one level) that end with `ext`. */
 function find(dir, ext) {
   if (!existsSync(dir)) return []
-  return readdirSync(dir).filter((name) => name.endsWith(ext)).map((name) => join(dir, name))
+  return readdirSync(dir).filter((name) => name.endsWith(ext)).map((name) => path.join(dir, name))
 }
 
 function publish(files, platformName, rename = (name) => name) {
   mkdirSync(out, { recursive: true })
   for (const file of files) {
     const name = file.split(/[\\/]/).pop()
-    const target = join(out, `Noctis-${version}-${platformName}${suffix}-${rename(name)}`)
+    const target = path.join(out, `Noctis-${version}-${platformName}${suffix}-${rename(name)}`)
     copyFileSync(file, target)
     console.log(`→ ${target}`)
   }
@@ -57,7 +57,7 @@ function publish(files, platformName, rename = (name) => name) {
 
 function tauriBuild(extra, target) {
   run('bun', ['run', 'tauri', 'build', ...extra])
-  return join(tauri, 'target', target ?? '', 'release')
+  return path.join(tauri, 'target', target ?? '', 'release')
 }
 
 /** The extension is kept; what's left is the part that tells builds of one platform apart. */
@@ -71,7 +71,7 @@ const builds = {
     process.env.NO_STRIP = '1'
     const release = tauriBuild([])
     for (const [dir, ext] of [['deb', '.deb'], ['rpm', '.rpm'], ['appimage', '.AppImage']]) {
-      publish(find(join(release, 'bundle', dir), ext), 'linux', kind)
+      publish(find(path.join(release, 'bundle', dir), ext), 'linux', kind)
     }
   },
 
@@ -79,21 +79,21 @@ const builds = {
     const target = 'x86_64-pc-windows-msvc'
     // From Linux the MSVC target is built with cargo-xwin (the MinGW one needs a loose
     // WebView2Loader.dll and crashes without it). Its toolchain wants LLVM's lld/clang.
-    const cross = platform() !== 'win32' ? ['--runner', 'cargo-xwin'] : []
+    const cross = platform() === 'win32' ? [] : ['--runner', 'cargo-xwin']
     const release = tauriBuild(['--target', target, ...cross, '--bundles', 'nsis'], target)
-    publish(find(join(release, 'bundle', 'nsis'), '.exe'), 'windows', kind)
+    publish(find(path.join(release, 'bundle', 'nsis'), '.exe'), 'windows', kind)
 
     // Portable: the exe next to a portable.txt keeps all data beside it (launch.rs).
-    const staging = join(out, '.portable', 'Noctis-portable')
-    rmSync(join(out, '.portable'), { recursive: true, force: true })
+    const staging = path.join(out, '.portable', 'Noctis-portable')
+    rmSync(path.join(out, '.portable'), { recursive: true, force: true })
     mkdirSync(staging, { recursive: true })
-    copyFileSync(join(release, 'noctis-desktop.exe'), join(staging, 'Noctis.exe'))
-    writeFileSync(join(staging, 'portable.txt'), 'Noctis keeps all of its data in the "data" folder next to this file.\n')
-    const zip = join(out, `Noctis-${version}-windows${suffix}-portable.zip`)
+    copyFileSync(path.join(release, 'noctis-desktop.exe'), path.join(staging, 'Noctis.exe'))
+    writeFileSync(path.join(staging, 'portable.txt'), 'Noctis keeps all of its data in the "data" folder next to this file.\n')
+    const zip = path.join(out, `Noctis-${version}-windows${suffix}-portable.zip`)
     rmSync(zip, { force: true })
     if (platform() === 'win32') run('powershell', ['-NoProfile', '-Command', `Compress-Archive -Path '${staging}' -DestinationPath '${zip}'`])
-    else run('zip', ['-qr', zip, 'Noctis-portable'], { cwd: join(out, '.portable') })
-    rmSync(join(out, '.portable'), { recursive: true, force: true })
+    else run('zip', ['-qr', zip, 'Noctis-portable'], { cwd: path.join(out, '.portable') })
+    rmSync(path.join(out, '.portable'), { recursive: true, force: true })
     console.log(`→ ${zip}`)
   },
 
@@ -104,11 +104,11 @@ const builds = {
     for (const [target, label] of [['aarch64-apple-darwin', 'arm64'], ['x86_64-apple-darwin', 'x64']]) {
       run('rustup', ['target', 'add', target])
       const release = tauriBuild(['--target', target, '--bundles', 'dmg,app'], target)
-      publish(find(join(release, 'bundle', 'dmg'), '.dmg'), `macos-${label}`, () => 'installer.dmg')
+      publish(find(path.join(release, 'bundle', 'dmg'), '.dmg'), `macos-${label}`, () => 'installer.dmg')
       // The .app is a folder; tar it so it survives being uploaded.
-      const app = join(release, 'bundle', 'macos')
-      if (existsSync(join(app, 'Noctis.app'))) {
-        const tarball = join(out, `Noctis-${version}-macos-${label}${suffix}-app.tar.gz`)
+      const app = path.join(release, 'bundle', 'macos')
+      if (existsSync(path.join(app, 'Noctis.app'))) {
+        const tarball = path.join(out, `Noctis-${version}-macos-${label}${suffix}-app.tar.gz`)
         run('tar', ['-czf', tarball, '-C', app, 'Noctis.app'])
         console.log(`→ ${tarball}`)
       }

@@ -12,12 +12,12 @@
  */
 import { readdirSync, statSync, watch } from 'node:fs'
 import { networkInterfaces } from 'node:os'
-import { basename, join, relative, resolve, sep } from 'node:path'
-import { indexEntry, packPlugin, pluginFolders, writeIndex } from './pack-plugin.mjs'
+import nodePath from 'node:path'
+import { indexEntry, packPlugin, pluginFolders, writeIndex } from '../.claude/skills/noctis-plugin-dev/scripts/pack-plugin.mjs'
 
-const root = resolve(process.argv[2] ?? 'examples/plugins')
+const root = nodePath.resolve(process.argv[2] ?? 'examples/plugins')
 const port = Number(process.argv[3] ?? 4748)
-const outDir = resolve('dist-plugins')
+const outDir = nodePath.resolve('dist-plugins')
 
 /** folder name → collection entry */
 const entries = new Map()
@@ -29,7 +29,7 @@ function writeAll() {
 }
 
 async function pack(folder) {
-  const name = basename(folder)
+  const name = nodePath.basename(folder)
   try {
     const packed = await packPlugin(folder, outDir)
     entries.set(name, indexEntry(packed))
@@ -45,15 +45,15 @@ writeAll()
 
 function changed(name) {
   if (!name || name.startsWith('.') || name === 'node_modules') return
-  queue.add(join(root, name))
+  queue.add(nodePath.join(root, name))
   clearTimeout(timer)
   // Editors write in bursts.
   timer = setTimeout(async () => {
     const folders = [...queue]
     queue.clear()
     for (const folder of folders) {
-      if (await Bun.file(join(folder, 'metadata.json')).exists()) await pack(folder)
-      else entries.delete(basename(folder))
+      if (await Bun.file(nodePath.join(folder, 'metadata.json')).exists()) await pack(folder)
+      else entries.delete(nodePath.basename(folder))
     }
     writeAll()
   }, 300)
@@ -64,14 +64,14 @@ function newest(dir) {
   let latest = 0
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue
-    const path = join(dir, entry.name)
+    const path = nodePath.join(dir, entry.name)
     latest = Math.max(latest, entry.isDirectory() ? newest(path) : statSync(path).mtimeMs)
   }
   return latest
 }
 
 try {
-  watch(root, { recursive: true }, (_event, file) => file && changed(file.split(sep)[0]))
+  watch(root, { recursive: true }, (_event, file) => file && changed(file.split(nodePath.sep)[0]))
 } catch (error) {
   // Out of file watchers (Linux's inotify limit) or no recursive watching: look at the files instead.
   console.warn(`Can't watch files (${error.code ?? error.message}); checking for changes every second instead.`)
@@ -81,7 +81,7 @@ try {
       const time = newest(folder)
       if (time !== seen.get(folder)) {
         seen.set(folder, time)
-        changed(basename(folder))
+        changed(nodePath.basename(folder))
       }
     }
   }, 1000)
@@ -98,13 +98,13 @@ Bun.serve({
   hostname: '0.0.0.0',
   async fetch(request) {
     const name = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, '') || 'plugins.json'
-    const file = resolve(outDir, name)
-    if (relative(outDir, file).startsWith('..') || !(await Bun.file(file).exists())) return new Response('Not found', { status: 404, headers })
+    const file = nodePath.resolve(outDir, name)
+    if (nodePath.relative(outDir, file).startsWith('..') || !(await Bun.file(file).exists())) return new Response('Not found', { status: 404, headers })
     return new Response(Bun.file(file), { headers })
   },
 })
 
-console.log(`Serving ${entries.size} plugins from ${relative(process.cwd(), root) || '.'}. Add one of these as a collection in Noctis:`)
+console.log(`Serving ${entries.size} plugins from ${nodePath.relative(process.cwd(), root) || '.'}. Add one of these as a collection in Noctis:`)
 console.log(`  http://localhost:${port}/plugins.json`)
 for (const addresses of Object.values(networkInterfaces())) {
   for (const address of addresses ?? []) if (address.family === 'IPv4' && !address.internal) console.log(`  http://${address.address}:${port}/plugins.json`)

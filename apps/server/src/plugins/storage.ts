@@ -17,7 +17,8 @@ export class PluginStorage {
       async set(key: string, value: unknown) {
         await sql`
           INSERT INTO plugin_data (plugin, key, value) VALUES (${plugin}, ${key}, (${JSON.stringify(value ?? null)}::text)::jsonb)
-          ON CONFLICT (plugin, key) DO UPDATE SET value = EXCLUDED.value`
+          ON CONFLICT (plugin, key) DO UPDATE SET value = EXCLUDED.value
+        `
       },
       async remove(key: string) {
         await sql`DELETE FROM plugin_data WHERE plugin = ${plugin} AND key = ${key}`

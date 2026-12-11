@@ -30,8 +30,10 @@ export const DEVICE_SERVICE = 'device'
 
 /** A short stable id for a string (album and artist keys). */
 function hash(text: string): string {
-  let h = 0x811c9dc5
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193)
+  let h = 0x81_1C_9D_C5
+  // Existing local track IDs hash UTF-16 code units, including both halves of a surrogate pair.
+  // oxlint-disable-next-line unicorn/prefer-code-point
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01_00_01_93)
   return (h >>> 0).toString(36)
 }
 
@@ -73,7 +75,7 @@ function toAlbum(id: string, tracks: LocalTrack[]): Album {
     title: first.album,
     artists: [{ id: artistId(first.albumArtist), name: first.albumArtist }],
     year: first.year ? String(first.year) : undefined,
-    thumbnail: tracks.map(art).find(Boolean),
+    thumbnail: tracks.map((track) => art(track)).find(Boolean),
   }
 }
 
@@ -91,7 +93,7 @@ function artists(): Artist[] {
     .map(([id, entry]) => ({ type: 'artist', source: DEVICE_SERVICE, id, name: entry.name, subtitle: `${entry.albums.size} ${entry.albums.size === 1 ? 'album' : 'albums'}`, thumbnail: entry.thumbnail }))
 }
 
-const section = (id: string, title: string, items: Item[], layout: Section['layout'] = 'carousel'): Section[] => (items.length ? [{ id, title, items, layout }] : [])
+const section = (id: string, title: string, items: Item[], layout: Section['layout'] = 'carousel'): Section[] => (items.length > 0 ? [{ id, title, items, layout }] : [])
 const matches = (query: string, ...fields: (string | undefined)[]) => fields.some((field) => field?.toLowerCase().includes(query))
 
 const service: ServiceDefinition = {
@@ -106,7 +108,7 @@ const service: ServiceDefinition = {
       const shuffled = [...groups.entries()].sort(() => Math.random() - 0.5).slice(0, 16)
       return {
         sections: [
-          ...section('recent', 'Recently added', recent.map(toSong), 'quick-picks'),
+          ...section('recent', 'Recently added', recent.map((track) => toSong(track)), 'quick-picks'),
           ...section('albums', 'Albums', shuffled.map(([id, tracks]) => toAlbum(id, tracks))),
           ...section('artists', 'Artists', artists().slice(0, 20)),
         ],
@@ -126,7 +128,7 @@ const service: ServiceDefinition = {
     async query({ query, type }) {
       await loadLocalLibrary()
       const q = query.trim().toLowerCase()
-      const songs = localTracks.value.filter((track) => matches(q, track.title, track.artist, track.album)).slice(0, 100).map(toSong)
+      const songs = localTracks.value.filter((track) => matches(q, track.title, track.artist, track.album)).slice(0, 100).map((track) => toSong(track))
       const albumItems = [...albums().entries()].filter(([, tracks]) => matches(q, tracks[0].album, tracks[0].albumArtist)).map(([id, tracks]) => toAlbum(id, tracks))
       const artistItems = artists().filter((artist) => matches(q, artist.name))
       if (type === 'songs') return { sections: [], items: songs, hasMore: false }
@@ -142,7 +144,7 @@ const service: ServiceDefinition = {
       const tracks = albums().get(id)
       if (!tracks) throw new Error('This album is no longer on the device')
       const album = toAlbum(id, tracks)
-      return { id, kind: 'album', title: album.title, subtitle: album.year, thumbnail: album.thumbnail, artists: album.artists, year: album.year, songs: tracks.map(toSong), hasMore: false, sections: [] }
+      return { id, kind: 'album', title: album.title, subtitle: album.year, thumbnail: album.thumbnail, artists: album.artists, year: album.year, songs: tracks.map((track) => toSong(track)), hasMore: false, sections: [] }
     },
   },
 
@@ -155,8 +157,8 @@ const service: ServiceDefinition = {
       return {
         id,
         name,
-        thumbnail: own.map(([, tracks]) => tracks.map(art).find(Boolean)).find(Boolean),
-        sections: [...section('songs', 'Songs', songs.slice(0, 10).map(toSong), 'list'), ...section('albums', 'Albums', own.map(([albumKey, tracks]) => toAlbum(albumKey, tracks)))],
+        thumbnail: own.map(([, tracks]) => tracks.map((track) => art(track)).find(Boolean)).find(Boolean),
+        sections: [...section('songs', 'Songs', songs.slice(0, 10).map((track) => toSong(track)), 'list'), ...section('albums', 'Albums', own.map(([albumKey, tracks]) => toAlbum(albumKey, tracks)))],
       }
     },
   },
@@ -174,11 +176,11 @@ const service: ServiceDefinition = {
       const track = localTracks.value.find((item) => item.id === song.id)
       if (!track) throw new Error('This song is no longer on the device')
       const url = await localTrackUrl(track)
-      return { url, mimeType: track.mimeType ?? 'audio/mpeg', bitrate: (track.bitrate ?? 0) * 1000, contentLength: track.size, expiresAt: Date.now() + 24 * 3600_000 }
+      return { url, mimeType: track.mimeType ?? 'audio/mpeg', bitrate: (track.bitrate ?? 0) * 1000, contentLength: track.size, expiresAt: Date.now() + 24 * 3_600_000 }
     },
   },
 
-  links: { share: () => undefined },
+  links: { share: () => {} },
 }
 
 /**

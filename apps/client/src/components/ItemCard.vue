@@ -15,14 +15,18 @@ const text = computed(() => {
   if (props.subtitle !== undefined) return props.subtitle
   const item = props.item
   switch (item.type) {
-    case 'song':
+    case 'song': {
       return artistNames(item.artists)
-    case 'album':
+    }
+    case 'album': {
       return [item.kind, item.year ?? artistNames(item.artists)].filter(Boolean).join(' • ')
-    case 'playlist':
+    }
+    case 'playlist': {
       return item.subtitle ?? ''
-    case 'artist':
+    }
+    case 'artist': {
       return item.subtitle ?? ''
+    }
   }
   return ''
 })

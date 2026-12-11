@@ -69,7 +69,7 @@ describe('times', () => {
 
 describe('romanization', () => {
   test('scripts', () => {
-    expect(['こんにちは', '안녕', '你好', 'Привет', 'Hello', '123'].map(scriptOf)).toEqual(['ja', 'ko', 'zh', 'ru', 'latin', 'other'])
+    expect(['こんにちは', '안녕', '你好', 'Привет', 'Hello', '123'].map((text) => scriptOf(text))).toEqual(['ja', 'ko', 'zh', 'ru', 'latin', 'other'])
   })
 
   test('kana (Hepburn)', () => {

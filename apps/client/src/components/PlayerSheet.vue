@@ -143,7 +143,8 @@ function onPointerMove(event: PointerEvent) {
       return
     }
     // Pulling the mini player down (rather than up) dismisses it.
-    drag.axis = !vertical ? 'x' : drag.fromMini && drag.startExpansion < 0.01 && dy > 0 ? 'down' : 'y'
+    const downwardSwipe = drag.fromMini && drag.startExpansion < 0.01 && dy > 0
+    drag.axis = vertical ? (downwardSwipe ? 'down' : 'y') : 'x'
     threshold.reset()
     cancelAnimationFrame(frame)
     // The root ignores pointer events (so the page stays usable), so capture on the frame.
@@ -214,9 +215,7 @@ function onPointerUp(event: PointerEvent) {
   // Expansion units per second (positive = expanding).
   const expansionVelocity = (-pxPerMs * 1000) / current.travel
 
-  let expand: boolean
-  if (Math.abs(pxPerMs) > 0.35) expand = pxPerMs < 0
-  else expand = playerExpansion.value > 0.5
+  const expand = Math.abs(pxPerMs) > 0.35 ? pxPerMs < 0 : playerExpansion.value > 0.5
 
   velocity = expansionVelocity
   if (expand === playerExpanded.value) springTo(expand ? 1 : 0, expansionVelocity)
@@ -498,7 +497,7 @@ function openArtist() {
   const artist = currentSong.value?.artists.find((item) => item.id)
   if (!artist?.id) return
   closePlayer()
-  void navigate({ name: 'artist', id: artist.id })
+  void navigate({ name: 'artist', id: artist.id, source: currentSong.value?.source })
 }
 
 function openMenu(event?: MouseEvent) {

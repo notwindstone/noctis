@@ -13,9 +13,14 @@
     "dev:server": "bun run --filter @noctis/server dev",
     "build": "bun run --filter @noctis/client build",
     "typecheck": "bun run --filter '*' typecheck",
+    "lint": "bun run --parallel --no-exit-on-error lint:oxlint lint:eslint",
+    "lint:oxlint": "oxlint",
+    "lint:eslint": "eslint",
+    "format": "oxfmt --write",
+    "format:check": "oxfmt --check",
     "test": "bun test",
     "sync": "bun run --filter @noctis/client sync",
-    "pack-plugin": "bun scripts/pack-plugin.mjs",
+    "pack-plugin": "bun .claude/skills/noctis-plugin-dev/scripts/pack-plugin.mjs",
     "build:web": "bun run --filter @noctis/client build",
     "dev:desktop": "bun run --filter @noctis/client desktop",
     "build:desktop": "bun run --filter @noctis/client desktop:build",
@@ -23,9 +28,20 @@
     "serve-plugins": "bun scripts/serve-plugins.mjs"
   },
   "devDependencies": {
+    "@eslint/compat": "^2.1.1",
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
     "@vitejs/plugin-vue": "^6.0.10",
+    "eslint": "^9.39.5",
+    "eslint-plugin-tsdoc": "^0.5.4",
+    "eslint-plugin-unicorn": "^60.0.0",
+    "eslint-plugin-vue": "^10.13.0",
     "fflate": "^0.8.3",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
     "typescript": "~6.0.3",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "vue-eslint-parser": "^10.5.1"
   }
 }

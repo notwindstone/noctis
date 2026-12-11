@@ -67,7 +67,9 @@ function shuffle<T>(list: T[]): T[] {
   const copy = [...list]
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
-    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+    const swap = copy[i]
+    copy[i] = copy[j]
+    copy[j] = swap
   }
   return copy
 }
@@ -212,12 +214,14 @@ async function suggestions({ input }: { input: string }) {
  * ------------------------------------------------------------------ */
 
 async function getAlbum({ id }: { id: string }): Promise<CollectionPage> {
-  const first = (await gql('getAlbum', { uri: id, locale: '', offset: 0, limit: 50 }))?.albumUnion
+  const data = await gql('getAlbum', { uri: id, locale: '', offset: 0, limit: 50 })
+  const first = data?.albumUnion
   if (!first || first.__typename !== 'Album') throw new Error('This album is not available')
   const entries = [...(first.tracksV2?.items ?? [])]
   const total = first.tracksV2?.totalCount ?? entries.length
   while (entries.length < total && entries.length < 500) {
-    const page = (await gql('getAlbum', { uri: id, locale: '', offset: entries.length, limit: 50 }))?.albumUnion?.tracksV2?.items ?? []
+    const data2 = await gql('getAlbum', { uri: id, locale: '', offset: entries.length, limit: 50 })
+    const page = data2?.albumUnion?.tracksV2?.items ?? []
     if (page.length === 0) break
     entries.push(...page)
   }
@@ -249,9 +253,8 @@ const PLAYLIST_PAGE = 100
 const playlistSongs = (items: Raw[] | undefined) => compact((items ?? []).map((entry: Raw) => toSong(unwrap(entry?.itemV2 ?? entry))))
 
 async function getPlaylist({ id }: { id: string }): Promise<CollectionPage> {
-  const playlist = (
-    await gql('fetchPlaylist', { uri: id, offset: 0, limit: PLAYLIST_PAGE, enableWatchFeedEntrypoint: false, includeEpisodeContentRatingsV2: false })
-  )?.playlistV2
+  const data2 = await gql('fetchPlaylist', { uri: id, offset: 0, limit: PLAYLIST_PAGE, enableWatchFeedEntrypoint: false, includeEpisodeContentRatingsV2: false })
+  const playlist = data2?.playlistV2
   if (!playlist || playlist.__typename !== 'Playlist') throw new Error(playlist?.message ?? 'This playlist is not available')
   const total = playlist.content?.totalCount ?? 0
   playlistOffsets.set(id, PLAYLIST_PAGE)
@@ -273,14 +276,16 @@ async function getPlaylist({ id }: { id: string }): Promise<CollectionPage> {
 
 async function morePlaylist({ id }: { id: string }): Promise<{ songs: Song[]; hasMore: boolean }> {
   const offset = playlistOffsets.get(id) ?? PLAYLIST_PAGE
-  const content = (await gql('fetchPlaylistContents', { uri: id, offset, limit: PLAYLIST_PAGE, includeEpisodeContentRatingsV2: false }))?.playlistV2
+  const data = await gql('fetchPlaylistContents', { uri: id, offset, limit: PLAYLIST_PAGE, includeEpisodeContentRatingsV2: false })
+  const content = data?.playlistV2
     ?.content
   playlistOffsets.set(id, offset + PLAYLIST_PAGE)
   return { songs: playlistSongs(content?.items), hasMore: offset + PLAYLIST_PAGE < (content?.totalCount ?? 0) }
 }
 
 async function artistOverview(id: string): Promise<Raw> {
-  const artist = (await gql('queryArtistOverview', { uri: id, locale: '', preReleaseV2: false }))?.artistUnion
+  const data = await gql('queryArtistOverview', { uri: id, locale: '', preReleaseV2: false })
+  const artist = data?.artistUnion
   if (!artist || artist.__typename !== 'Artist') throw new Error('This artist is not available')
   return artist
 }
@@ -337,7 +342,10 @@ const queue = {
       const radio = await radioFromSong(first)
       return { songs: [first, ...radio.songs.filter((song) => song.id !== first.id)] }
     }
-    if (String(value).split(':')[1] === 'playlist') return { songs: (await getPlaylist({ id: value })).songs }
+    if (String(value).split(':')[1] === 'playlist') {
+      const playlist = await getPlaylist({ id: value })
+      return { songs: playlist.songs }
+    }
     return { songs: [] }
   },
   // Radios are a fixed shuffle of what Spotify says; no continuations.
@@ -361,8 +369,7 @@ const queue = {
 async function libraryItems(filter: string): Promise<Item[]> {
   const items: Item[] = []
   for (let offset = 0; offset < 400; offset += 50) {
-    const page = (
-      await gql('libraryV3', {
+    const data = await gql('libraryV3', {
         filters: [filter],
         order: null,
         textFilter: null,
@@ -373,7 +380,7 @@ async function libraryItems(filter: string): Promise<Item[]> {
         folderUri: null,
         includeFoldersWhenFlattening: true,
       })
-    )?.me?.libraryV3
+    const page = data?.me?.libraryV3
     items.push(...toItems((page?.items ?? []).map((entry: Raw) => entry?.item ?? entry)))
     if (!page || offset + 50 >= (page.totalCount ?? 0)) break
   }
@@ -383,7 +390,8 @@ async function libraryItems(filter: string): Promise<Item[]> {
 let likedOffset = 0
 
 async function likedPage(offset: number): Promise<{ songs: Song[]; hasMore: boolean }> {
-  const tracks = (await gql('fetchLibraryTracks', { offset, limit: 50 }))?.me?.library?.tracks
+  const data = await gql('fetchLibraryTracks', { offset, limit: 50 })
+  const tracks = data?.me?.library?.tracks
   likedOffset = offset + 50
   return {
     songs: compact((tracks?.items ?? []).map((entry: Raw) => toSong(unwrap(entry?.track ?? entry)))),
@@ -392,13 +400,21 @@ async function likedPage(offset: number): Promise<{ songs: Song[]; hasMore: bool
 }
 
 const library = {
-  playlists: async () => (await libraryItems('Playlists')).filter((item) => item.type === 'playlist'),
-  artists: async () => (await libraryItems('Artists')).filter((item) => item.type === 'artist'),
+  playlists: async () => {
+    const result = await libraryItems('Playlists')
+    return result.filter((item) => item.type === 'playlist')
+  },
+  artists: async () => {
+    const result = await libraryItems('Artists')
+    return result.filter((item) => item.type === 'artist')
+  },
   liked: () => likedPage(0),
   likedMore: () => likedPage(likedOffset),
   async like({ song, liked }: { song: Song; liked: boolean }) {
-    if (liked) await gql('addToLibrary', { libraryItemUris: [song.id], interactionId: null })
-    else await gql('removeFromLibrary', { libraryItemUris: [song.id] })
+    await gql(liked ? 'addToLibrary' : 'removeFromLibrary', {
+      libraryItemUris: [song.id],
+      ...(liked ? { interactionId: null } : {}),
+    })
   },
 }
 

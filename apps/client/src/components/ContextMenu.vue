@@ -48,11 +48,28 @@ function onKeydown(event: KeyboardEvent) {
     event.preventDefault()
     list[(next + list.length) % list.length]?.focus()
   }
-  if (event.key === 'ArrowDown') go(index + 1)
-  else if (event.key === 'ArrowUp') go(index < 0 ? list.length - 1 : index - 1)
-  else if (event.key === 'Home') go(0)
-  else if (event.key === 'End') go(list.length - 1)
-  else if (event.key === 'Tab') emit('close')
+  switch (event.key) {
+    case 'ArrowDown': {
+      go(index + 1)
+      break
+    }
+    case 'ArrowUp': {
+      go(index === -1 ? list.length - 1 : index - 1)
+      break
+    }
+    case 'Home': {
+      go(0)
+      break
+    }
+    case 'End': {
+      go(list.length - 1)
+      break
+    }
+    case 'Tab': {
+      emit('close')
+      break
+    }
+  }
 }
 
 const close = () => emit('close')

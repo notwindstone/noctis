@@ -5,11 +5,11 @@
  *   GET  /api/plugins/play-stats/top     the 50 most played songs
  */
 
-export default async function ({ Plugin, Noctis }) {
-  const { t } = Noctis.packages.elysia
+/** "<source>:<id>" → { song, plays, lastPlayed } */
+const keyOf = (song) => `song:${song.source ?? 'youtube-music'}:${song.id}`
 
-  /** "<source>:<id>" → { song, plays, lastPlayed } */
-  const keyOf = (song) => `song:${song.source ?? 'youtube-music'}:${song.id}`
+export default async function playStats({ Plugin, Noctis }) {
+  const { t } = Noctis.packages.elysia
 
   const Song = t.Object({
     id: t.String({ minLength: 1, maxLength: 200 }),
@@ -28,17 +28,19 @@ export default async function ({ Plugin, Noctis }) {
           await Plugin.storage.set(key, { song: body.song, plays: entry.plays + 1, lastPlayed: Date.now() })
           return { plays: entry.plays + 1 }
         })
-        .get('/top', async () =>
-          (await Plugin.storage.entries('song:'))
+        .get('/top', async () => {
+          const entries = await Plugin.storage.entries('song:')
+          return entries
             .map(([, entry]) => entry)
             .sort((a, b) => b.plays - a.plays || b.lastPlayed - a.lastPlayed)
-            .slice(0, 50),
-        ),
+            .slice(0, 50)
+        }),
     )
   }
 
   Plugin.subscribe('lifecycle::disable', () => Plugin.removeRoutes())
   Plugin.subscribe('lifecycle::dirty-enable', attach)
   attach()
-  Plugin.log(`Counting plays (${(await Plugin.storage.keys('song:')).length} songs so far)`)
+  const result = await Plugin.storage.keys('song:')
+  Plugin.log(`Counting plays (${result.length} songs so far)`)
 }

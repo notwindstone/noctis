@@ -51,11 +51,14 @@ class HttpError extends Error {
 
 const label = t.Optional(t.String({ maxLength: 100 }))
 
+const publicUser = (user: User) => ({ id: user.id, name: user.name, groups: user.groups, permissions: user.permissions, guest: user.guest })
+
+const tokenOf = (request: Request) => /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]
+
 export function noctisRoutes(services: Services) {
   const { config, accounts, sessions, catalog, recommender, providers, plugins, scanners, sources, permissions } = services
   const handshake = (request: Request) => handshakeFor(services, decodePluginsHeader(request.headers.get(PLUGINS_HEADER)), request.headers.get(PLATFORM_HEADER))
 
-  const tokenOf = (request: Request) => /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]
 
   /** The caller, checked for a permission (and for an account, if `account`). */
   async function caller(request: Request, permission: string | null, account = false): Promise<User> {
@@ -71,7 +74,6 @@ export function noctisRoutes(services: Services) {
     return user
   }
 
-  const publicUser = (user: User) => ({ id: user.id, name: user.name, groups: user.groups, permissions: user.permissions, guest: user.guest })
 
   return (
     new Elysia({ prefix: '/api/noctis/v1' })
@@ -155,7 +157,8 @@ export function noctisRoutes(services: Services) {
         async ({ request, query }) => {
           const user = await caller(request, 'library.read')
           const ids = await recommender.recommend({ user: user.id, seed: query.seed, limit: query.limit ?? 50, context: query.context })
-          return { songs: (await catalog.songs(ids, user.id)).map(songToChild) }
+          const songs2 = await catalog.songs(ids, user.id)
+          return { songs: songs2.map((song) => songToChild(song)) }
         },
       )
 
@@ -173,7 +176,8 @@ export function noctisRoutes(services: Services) {
 
       .get('/admin/users', async ({ request }) => {
         await caller(request, 'users.manage')
-        return (await accounts.users()).map(publicUser)
+        const users2 = await accounts.users()
+        return users2.map((user) => publicUser(user))
       })
 
       .post(
@@ -190,6 +194,7 @@ export function noctisRoutes(services: Services) {
         { body: t.Object({ groups: t.Optional(t.Array(t.String(), { maxItems: 50 })), password: t.Optional(t.String({ minLength: 8, maxLength: 1024 })) }) },
         async ({ request, params, body, status }) => {
           const admin = await caller(request, 'users.manage')
+          // oxlint-disable-next-line unicorn/no-array-callback-reference -- Account lookup takes a username.
           const user = await accounts.find(params.name)
           if (!user) return status(404, { error: 'No such user' })
           if (body.groups) {
@@ -207,6 +212,7 @@ export function noctisRoutes(services: Services) {
 
       .delete('/admin/users/:name', async ({ request, params, status }) => {
         const admin = await caller(request, 'users.manage')
+        // oxlint-disable-next-line unicorn/no-array-callback-reference -- Account lookup takes a username.
         const user = await accounts.find(params.name)
         if (!user) return status(404, { error: 'No such user' })
         if (user.id === admin.id) return status(400, { error: "You can't delete yourself" })
@@ -229,7 +235,8 @@ export function noctisRoutes(services: Services) {
           const unknown = body.permissions.filter((permission) => !known.has(permission))
           if (unknown.length > 0) return status(400, { error: `Unknown permissions: ${unknown.join(', ')}` })
           await accounts.saveGroup(params.name, body)
-          return (await accounts.groups()).find((group) => group.name === params.name)
+          const groups2 = await accounts.groups()
+          return groups2.find((group) => group.name === params.name)
         },
       )
 

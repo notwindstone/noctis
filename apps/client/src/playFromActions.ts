@@ -60,7 +60,8 @@ export function installAndChoose(song: Song, option: PlaybackOption) {
         const { plugin } = await installFromServer(requirement)
         approvedHashes.value = { ...approvedHashes.value, [plugin.sha256]: true }
         if (!(await enablePlugin(plugin))) throw new Error(`${plugin.metadata.name} failed to start`)
-        const fresh = (await playbackOptions(song)).find((item) => item.id === option.id)
+        const options = await playbackOptions(song)
+        const fresh = options.find((item) => item.id === option.id)
         if (fresh?.available) await chooseForSong(song, fresh.id)
         else notify(`Installed ${plugin.metadata.name}; sign in to it to play from there`)
       } catch (error) {

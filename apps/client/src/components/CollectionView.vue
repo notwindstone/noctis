@@ -31,6 +31,8 @@ const props = withDefaults(
     /** Small icon over the artwork, so a collection keeps its identity (♥, ⬇…). */
     badge?: IconName
     artists?: ArtistRef[]
+    /** Service used by artist links in the collection header. */
+    source?: string
     songs: Song[]
     numbered?: boolean
     loading?: boolean
@@ -53,6 +55,7 @@ const props = withDefaults(
     placeholder: 'album',
     badge: undefined,
     artists: () => [],
+    source: undefined,
     numbered: false,
     loading: false,
     error: null,
@@ -246,13 +249,13 @@ const downloadLabel = computed(() => {
 const albumArtists = computed(() => artistNames(props.artists))
 function trackLine(song: Song) {
   const names = artistNames(song.artists)
-  return [names !== albumArtists.value ? names : '', song.duration ? formatTime(song.duration) : ''].filter(Boolean).join(' • ')
+  return [names === albumArtists.value ? '' : names, song.duration ? formatTime(song.duration) : ''].filter(Boolean).join(' • ')
 }
 
 const songActions = useItemDelegation(() => ({ items: ordered.value, play: 'list', title: props.title, playlist: props.editablePlaylist }))
 
 function openArtist(artist: ArtistRef) {
-  if (artist.id) void navigate({ name: 'artist', id: artist.id })
+  if (artist.id) void navigate({ name: 'artist', id: artist.id, source: props.source })
 }
 
 const { recheck } = useInfiniteScroll(sentinel, () => {
@@ -297,7 +300,7 @@ watch(
             <span v-if="index < artists.length - 1">, </span>
           </template>
         </p>
-        <p v-if="subtitle" class="type-body-medium muted">{{ subtitle }}</p>
+         <p v-if="subtitle && subtitle !== albumArtists" class="type-body-medium muted">{{ subtitle }}</p>
         <p v-if="meta" class="type-body-medium muted">{{ meta }}</p>
 
         <div class="collection-actions">

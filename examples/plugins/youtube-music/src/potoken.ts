@@ -82,17 +82,20 @@ async function minter(): Promise<WebPoMinter> {
   state.catch(() => {
     state = null
   })
-  return (await state).minter
+  const result = await state
+  return result.minter
 }
 
 /** A content-bound token for one video, for the `pot` stream URL parameter. */
 export async function poTokenFor(videoId: string): Promise<string> {
   try {
-    return await (await minter()).mintAsWebsafeString(videoId)
-  } catch (error) {
+    const result = await minter()
+    return await result.mintAsWebsafeString(videoId)
+  } catch {
     // A stale VM can fail to mint; start over once.
     state = null
-    return (await minter()).mintAsWebsafeString(videoId)
+    const result2 = await minter()
+    return result2.mintAsWebsafeString(videoId)
   }
 }
 
@@ -104,9 +107,11 @@ export function prewarmPoToken() {
 /** A token bound to a video as bytes, for SABR streams (they ask for one when the cold-start token runs out). */
 export async function poTokenBytesFor(binding: string): Promise<Uint8Array> {
   try {
-    return await (await minter()).mint(binding)
-  } catch (error) {
+    const result = await minter()
+    return await result.mint(binding)
+  } catch {
     state = null
-    return (await minter()).mint(binding)
+    const result2 = await minter()
+    return result2.mint(binding)
   }
 }

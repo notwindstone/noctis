@@ -34,12 +34,12 @@ const logo = `${import.meta.env.BASE_URL}favicon.svg`
 /** Which try this is: the picture is requested again (a new element) after a failure. */
 const attempt = ref(0)
 /** Pauses before trying again after a failure; then it waits for the network to come back. */
-const RETRY_DELAYS = [2000, 6000, 15000, 40000]
+const RETRY_DELAYS = [2000, 6000, 15_000, 40_000]
 /**
  * A request that never answers counts as failed. Only for eager images: a lazy one that's
  * off screen isn't requested at all, and mustn't be given up on for that.
  */
-const LOAD_TIMEOUT = 20000
+const LOAD_TIMEOUT = 20_000
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 let loadTimer: ReturnType<typeof setTimeout> | undefined
 

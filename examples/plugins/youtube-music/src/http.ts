@@ -18,27 +18,23 @@ export const DESKTOP_UA =
 
 const { isNative, isDesktop } = Noctis.libs.native
 
-const FORBIDDEN_HEADERS = ['cookie', 'origin', 'referer', 'user-agent']
+const FORBIDDEN_HEADERS = new Set(['cookie', 'origin', 'referer', 'user-agent'])
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  for (let i = 0; i < bytes.length; i += 0x80_00) binary += String.fromCodePoint(...bytes.subarray(i, i + 0x80_00))
   return btoa(binary)
 }
 
 function base64ToBytes(base64: string): Uint8Array {
   const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.codePointAt(i)!
   return bytes
 }
 
 function headersToObject(headers: HeadersInit | undefined): Record<string, string> {
-  const result: Record<string, string> = {}
-  new Headers(headers).forEach((value, name) => {
-    result[name] = value
-  })
-  return result
+  return Object.fromEntries(new Headers(headers))
 }
 
 export function proxiedUrl(url: string): string {
@@ -55,8 +51,9 @@ export async function ytFetch(input: RequestInfo | URL, init?: RequestInit): Pro
   const url = input instanceof Request ? input.url : input.toString()
   const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
   const headers = headersToObject(init?.headers ?? (input instanceof Request ? input.headers : undefined))
+  const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined)
   // Text for InnerTube; bytes for SABR (stream.ts), whose answers are bytes too.
-  const bytesBody = init?.body instanceof Uint8Array ? init.body : init?.body instanceof ArrayBuffer ? new Uint8Array(init.body) : undefined
+  const bytesBody = init?.body instanceof Uint8Array ? init.body : (init?.body instanceof ArrayBuffer ? new Uint8Array(init.body) : undefined)
   const body = typeof init?.body === 'string' ? init.body : bytesBody
 
   const host = new URL(url).host
@@ -67,7 +64,7 @@ export async function ytFetch(input: RequestInfo | URL, init?: RequestInit): Pro
 
   if (isDesktop) {
     headers['user-agent'] ??= DESKTOP_UA
-    return Noctis.libs.http.nativeFetch(url, { method, headers, body: body as BodyInit | undefined })
+    return Noctis.libs.http.nativeFetch(url, { method, headers, body: body as BodyInit | undefined, signal })
   }
 
   if (isNative) {
@@ -91,7 +88,7 @@ export async function ytFetch(input: RequestInfo | URL, init?: RequestInit): Pro
       url,
       method,
       headers,
-      data: body === undefined ? undefined : isJson ? JSON.parse(body as string) : body,
+      data: body !== undefined && isJson ? JSON.parse(body as string) : body,
       responseType: 'text',
     })
     const text = typeof response.data === 'string' ? response.data : JSON.stringify(response.data)
@@ -103,8 +100,8 @@ export async function ytFetch(input: RequestInfo | URL, init?: RequestInit): Pro
 
   const browserHeaders: Record<string, string> = {}
   for (const [name, value] of Object.entries(headers)) {
-    browserHeaders[FORBIDDEN_HEADERS.includes(name.toLowerCase()) ? `x-noctis-${name.toLowerCase()}` : name] = value
+    browserHeaders[FORBIDDEN_HEADERS.has(name.toLowerCase()) ? `x-noctis-${name.toLowerCase()}` : name] = value
   }
 
-  return fetch(proxiedUrl(url), { method, headers: browserHeaders, body: body as BodyInit | undefined })
+  return fetch(proxiedUrl(url), { method, headers: browserHeaders, body: body as BodyInit | undefined, signal })
 }

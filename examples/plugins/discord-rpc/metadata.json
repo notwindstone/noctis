@@ -1,0 +1,11 @@
+{
+  "name": "Discord Rich Presence",
+  "version": "1.1.0",
+  "authors": ["Noctis"],
+  "type": "unrestricted",
+  "platforms": ["desktop"],
+  "description": "Show the song you are listening to in Noctis on your Discord profile.",
+  "source": "https://github.com/notwindstone/noctis/tree/main/examples/plugins/discord-rpc",
+  "categories": ["utility"],
+  "languages": ["en"]
+}

@@ -79,6 +79,7 @@ body {
   text-rendering: optimizeLegibility;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; /* Safari and the macOS webview only know the prefixed one. */
   user-select: none;
 }
 
@@ -977,6 +978,7 @@ h3 {
 .is-drag-scrolling,
 .is-drag-scrolling * {
   cursor: grabbing !important;
+  -webkit-user-select: none !important;
   user-select: none !important;
 }
 
@@ -1198,6 +1200,7 @@ h3 {
   outline: none;
   background: none;
   font-size: 16px;
+  -webkit-user-select: text;
   user-select: text;
 }
 
@@ -1931,6 +1934,7 @@ h3 {
   font-family: ui-monospace, 'Roboto Mono', monospace;
   font-size: 12px;
   line-height: 16px;
+  -webkit-user-select: text;
   user-select: text;
 }
 
@@ -3137,6 +3141,7 @@ h3 {
   background: transparent;
   font-size: 14px;
   resize: vertical;
+  -webkit-user-select: text;
   user-select: text;
 }
 

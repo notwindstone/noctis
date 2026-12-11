@@ -153,7 +153,7 @@ async function loadHome(): Promise<HomeResult> {
 async function tidalPlaylists(query: string): Promise<Playlist[]> {
   if (!hasKind('hifi')) return []
   const body = await call<Raw>('hifi', `/search/?p=${encodeURIComponent(query)}`)
-  return (body.data?.playlists?.items ?? []).map(toTidalPlaylist)
+  return (body.data?.playlists?.items ?? []).map((playlist: Raw) => toTidalPlaylist(playlist))
 }
 
 /** With a hifi-api instance, search is TIDAL's (as in Monochrome); Deezer's results join with a Deezer instance. */
@@ -178,21 +178,34 @@ async function searchQuery({ query, type }: { query: string; type: string }): Pr
   if (type === 'deezer') return { sections: [], items: await deezerSearch(query), hasMore: false }
   if (hasKind('hifi')) return hifiSearch(query, type)
   const q = encodeURIComponent(query)
-  if (type === 'song') return { sections: [], items: ((await call<Raw>('tracks', `/search/tracks?q=${q}&limit=50`)).tracks ?? []).map((track: Raw) => toSong(track)), hasMore: false }
-  if (type === 'album') return { sections: [], items: ((await call<Raw>('tracks', `/search/releases?q=${q}&limit=50`)).releases ?? []).map(toAlbum), hasMore: false }
-  if (type === 'artist') return { sections: [], items: ((await call<Raw>('tracks', `/search/artists?q=${q}&limit=50`)).artists ?? []).map(toArtist), hasMore: false }
+  if (type === 'song') {
+    const response = await call<Raw>('tracks', `/search/tracks?q=${q}&limit=50`)
+    return { sections: [], items: (response.tracks ?? []).map((track: Raw) => toSong(track)), hasMore: false }
+  }
+  if (type === 'album') {
+    const response2 = await call<Raw>('tracks', `/search/releases?q=${q}&limit=50`)
+    return { sections: [], items: (response2.releases ?? []).map((album: Raw) => toAlbum(album)), hasMore: false }
+  }
+  if (type === 'artist') {
+    const response3 = await call<Raw>('tracks', `/search/artists?q=${q}&limit=50`)
+    return { sections: [], items: (response3.artists ?? []).map((artist: Raw) => toArtist(artist)), hasMore: false }
+  }
   if (type === 'playlist') return { sections: [], items: await tidalPlaylists(query), hasMore: false }
 
   const [body, playlists, deezer] = await Promise.all([call<Raw>('tracks', `/search?q=${q}`), settled(tidalPlaylists(query)), hasKind('deezer') ? settled(deezerSearch(query)) : null])
   const top = (body.topResults ?? [])
-    .map((item: Raw) => (item.entityType === 'artist' ? toArtist(item) : item.entityType === 'release' || item.releaseType ? toAlbum(item) : item.trackId ? toSong(item) : null))
+    .map((item: Raw) => {
+        if (item.entityType === 'artist') return toArtist(item)
+        if (item.entityType === 'release' || item.releaseType) return toAlbum(item)
+        return item.trackId ? toSong(item) : null
+      })
     .filter(Boolean) as Item[]
   return {
     sections: [
       ...section('top', 'Top result', top.slice(0, 1), 'list'),
       ...section('songs', 'Songs', (body.tracks ?? []).map((track: Raw) => toSong(track)), 'list'),
-      ...section('albums', 'Albums', (body.releases ?? []).map(toAlbum)),
-      ...section('artists', 'Artists', (body.artists ?? []).map(toArtist)),
+      ...section('albums', 'Albums', (body.releases ?? []).map((album: Raw) => toAlbum(album))),
+      ...section('artists', 'Artists', (body.artists ?? []).map((artist: Raw) => toArtist(artist))),
       ...section('deezer', 'On Deezer', deezer ?? [], 'list'),
       ...section('playlists', 'TIDAL playlists', playlists ?? []),
     ],
@@ -208,11 +221,12 @@ async function searchQuery({ query, type }: { query: string; type: string }): Pr
 const normalize = (text: string) => text.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
 async function findRelease(id: string): Promise<string> {
-  const [artist, title] = rest(id, 'find').split(':').map(decodeURIComponent)
-  const releases: Raw[] = (await call<Raw>('tracks', `/search/releases?q=${encodeURIComponent(`${artist} ${title}`)}&limit=10`)).releases ?? []
+  const [artist, title] = rest(id, 'find').split(':').map((part) => decodeURIComponent(part))
+  const response = await call<Raw>('tracks', `/search/releases?q=${encodeURIComponent(`${artist} ${title}`)}&limit=10`)
+  const releases: Raw[] = response.releases ?? []
   const named = (release: Raw) => normalize(release.title) === normalize(title)
   const byArtist = (release: Raw) => artistsOf(release).some((ref) => normalize(ref.name) === normalize(artist))
-  const best = releases.find((release) => named(release) && byArtist(release)) ?? releases.find(named)
+  const best = releases.find((release) => named(release) && byArtist(release)) ?? releases.find((release) => named(release))
   if (!best) throw new InstanceError(`"${title}" by ${artist} isn't in the Monochrome catalog`, 404)
   return String(best.releaseId ?? best.id)
 }
@@ -223,8 +237,9 @@ async function findRelease(id: string): Promise<string> {
  * the catalog if it has them one by one, else from another service ("Play from").
  */
 async function pickFromTidal(id: string): Promise<CollectionPage> {
-  const [artist, title] = rest(id, 'find').split(':').map(decodeURIComponent)
-  const found: Raw[] = (await call<Raw>('hifi', `/search/?al=${encodeURIComponent(`${artist} ${title}`)}`)).data?.albums?.items ?? []
+  const [artist, title] = rest(id, 'find').split(':').map((part) => decodeURIComponent(part))
+  const response = await call<Raw>('hifi', `/search/?al=${encodeURIComponent(`${artist} ${title}`)}`)
+  const found: Raw[] = response.data?.albums?.items ?? []
   const album = found.find((item) => normalize(item.title) === normalize(title) && (item.artists ?? [item.artist]).some((ref: Raw) => normalize(ref?.name ?? '') === normalize(artist)))
   if (!album) throw new InstanceError(`"${title}" by ${artist} isn't in the Monochrome catalog or on TIDAL`)
   const body = await call<Raw>('hifi', `/album/?id=${album.id}`)
@@ -288,7 +303,7 @@ async function getPlaylist({ id }: { id: string }): Promise<CollectionPage> {
     description: playlist.description || undefined,
     thumbnail: tidalImage(playlist.squareImage ?? playlist.image, 480),
     artists: [],
-    songs: (body.items ?? []).map((entry: Raw) => entry.item ?? entry).filter((item: Raw) => item?.id && item.title).map(toTidalSong),
+    songs: (body.items ?? []).map((entry: Raw) => entry.item ?? entry).filter((item: Raw) => item?.id && item.title).map((track: Raw) => toTidalSong(track)),
     hasMore: false,
     sections: [],
   }
@@ -311,9 +326,9 @@ async function getArtist({ id }: { id: string }): Promise<ArtistPage> {
     radio: { playlistId: `artist-radio:${rest(id, 'artist')}` },
     sections: [
       ...section('top', 'Top songs', top, 'list'),
-      ...section('albums', 'Albums', (data.albums ?? []).map(toAlbum)),
-      ...section('singles', 'Singles and EPs', (data.singles ?? []).map(toAlbum)),
-      ...section('compilations', 'Compilations', (data.compilations ?? []).map(toAlbum)),
+      ...section('albums', 'Albums', (data.albums ?? []).map((album: Raw) => toAlbum(album))),
+      ...section('singles', 'Singles and EPs', (data.singles ?? []).map((album: Raw) => toAlbum(album))),
+      ...section('compilations', 'Compilations', (data.compilations ?? []).map((album: Raw) => toAlbum(album))),
     ],
   }
 }
@@ -327,7 +342,9 @@ function shuffle<T>(list: T[]): T[] {
   const copy = [...list]
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
-    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+    const swap = copy[i]
+    copy[i] = copy[j]
+    copy[j] = swap
   }
   return copy
 }
@@ -351,9 +368,9 @@ const queue = {
     return { songs: [] }
   },
   async radio(seed: RadioSeed): Promise<QueuePage> {
-    let first: Song | undefined
-    if (seed.kind === 'song') first = seed.song
-    else first = (seed.kind === 'album' ? await getAlbum({ id: seed.album.id }) : await getPlaylist({ id: seed.playlist.id })).songs[0]
+    const collection = seed.kind === 'album' ? await getAlbum({ id: seed.album.id })
+      : (seed.kind === 'playlist' ? await getPlaylist({ id: seed.playlist.id }) : undefined)
+    const first = seed.kind === 'song' ? seed.song : collection?.songs[0]
     const artist = first ? firstArtist(first) : undefined
     if (!first || !artist) return { songs: first ? [first] : [] }
     const pool = artist.startsWith(`${SOURCE}:tidal-artist:`) ? shuffle(await tidalArtistSongs(rest(artist, 'tidal-artist'))) : await artistMix(rest(artist, 'artist'))
@@ -374,7 +391,8 @@ async function findTrack(song: Song): Promise<string> {
   if (known) return known
   const isrc = song.id.split(':')[3]
   const query = `${song.artists[0]?.name ?? ''} ${song.title}`.trim()
-  const candidates: Raw[] = (await call<Raw>('tracks', `/search/tracks?q=${encodeURIComponent(query)}&limit=10`)).tracks ?? []
+  const response = await call<Raw>('tracks', `/search/tracks?q=${encodeURIComponent(query)}&limit=10`)
+  const candidates: Raw[] = response.tracks ?? []
   const exact = isrc ? candidates.find((candidate) => candidate.isrc === isrc) : undefined
   const ranked = candidates.map((candidate) => ({ candidate, score: Noctis.libs.matching.matchScore(song, toSong(candidate)) })).sort((a, b) => b.score - a.score)
   const best = exact ?? (ranked[0] && ranked[0].score >= 0.7 ? ranked[0].candidate : undefined)
@@ -405,10 +423,10 @@ async function catalogStream(id: string, song: Song): Promise<StreamInfo> {
   for (const instance of list) {
     const url = `${instance.url}/track/${id}`
     const size = await sizeOf(url)
-    if (size !== undefined) return { url, mimeType: 'audio/flac', bitrate: song.duration ? Math.round((size * 8) / song.duration) : 0, contentLength: size, expiresAt: Date.now() + 6 * 3600_000 }
+    if (size !== undefined) return { url, mimeType: 'audio/flac', bitrate: song.duration ? Math.round((size * 8) / song.duration) : 0, contentLength: size, expiresAt: Date.now() + 6 * 3_600_000 }
   }
   // No instance answered the size check (some networks strip ranges): play from the first anyway.
-  return { url: `${list[0].url}/track/${id}`, mimeType: 'audio/flac', bitrate: 0, expiresAt: Date.now() + 6 * 3600_000 }
+  return { url: `${list[0].url}/track/${id}`, mimeType: 'audio/flac', bitrate: 0, expiresAt: Date.now() + 6 * 3_600_000 }
 }
 
 /**
@@ -465,7 +483,7 @@ const service: ServiceDefinition = {
       if (item.type === 'song' && !item.id.startsWith(`${SOURCE}:tidal:`)) return `https://monochrome.st/track/${rawTrack(item.id)}`
       if (item.type === 'album' && item.id.startsWith(`${SOURCE}:release:`)) return `https://monochrome.st/album/${rest(item.id, 'release')}`
       if (item.type === 'artist') return `https://monochrome.st/artist/${rest(item.id, 'artist')}`
-      return undefined
+      return
     },
   },
 }

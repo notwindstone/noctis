@@ -4,6 +4,8 @@ import { localKey, localSource, readLocalFile, type LocalLyrics } from './source
 import { genius } from './sources/genius'
 import { lrclib } from './sources/lrclib'
 import { betterlyrics } from './sources/betterlyrics'
+import { paxsenix } from './sources/paxsenix'
+import { simpmusic } from './sources/simpmusic'
 import { kugou } from './sources/kugou'
 import { musixmatch } from './sources/musixmatch'
 import { unison } from './sources/unison'
@@ -30,7 +32,7 @@ export function queryFor(song: Song): Query {
   }
 }
 
-for (const source of [localSource((query) => songKeyOf(query.song)), youlyplus, betterlyrics, musixmatch, netease, qq, kugou, lrclib, unison, genius]) sources.set(source.id, source)
+for (const source of [localSource((query) => songKeyOf(query.song)), youlyplus, betterlyrics, paxsenix, simpmusic, musixmatch, netease, qq, kugou, lrclib, unison, genius]) sources.set(source.id, source)
 
 /** Sources that will be asked, best-trusted first. */
 function activeSources() {
@@ -70,7 +72,7 @@ function show(candidates: Lyrics[]) {
   view.candidates = candidates
   const best = pickBest(candidates, view.chosen)
   view.lyrics = best
-  view.status = best ? 'ready' : view.pending.length ? 'loading' : 'none'
+  view.status = best ? 'ready' : (view.pending.length > 0 ? 'loading' : 'none')
 }
 
 export async function load(song: Song | null, refresh = false) {
@@ -117,11 +119,11 @@ export async function load(song: Song | null, refresh = false) {
     if (list.length === 0) finish()
     const timeout = setTimeout(finish, settings.sourceTimeout * 1000)
 
-    list.forEach((source) => {
+    for (const source of list) {
       source
         .get(query)
         .then((lyrics) => {
-          if (lyrics && (lyrics.lines.length || lyrics.instrumental)) found.push(lyrics)
+          if (lyrics && (lyrics.lines.length > 0 || lyrics.instrumental)) found.push(lyrics)
         })
         .catch((error) => {
           if (run === generation) view.failures[source.id] = messageOf(error)
@@ -139,13 +141,15 @@ export async function load(song: Song | null, refresh = false) {
             finish()
           }
         })
-    })
+    }
   })
   if (run !== generation) return
 
   view.pending = []
   show([...found])
-  if (found.length) {
+  if (found.length > 0) {
+    // JSON serialization unwraps Vue proxies before sending lyrics to IndexedDB.
+    // oxlint-disable-next-line unicorn/prefer-structured-clone
     void kv.set(`lyrics:${key}`, JSON.parse(JSON.stringify(found)))
     void kv.trim(settings.cacheSize * 3)
     void enrich(run)
@@ -207,6 +211,13 @@ export async function clearCache() {
   misses.clear()
 }
 
+/** Forget derived translations for the current song and fetch them again. */
+export async function refreshTranslations() {
+  if (!view.songKey || !view.lyrics) return
+  await kv.removePrefix(`translation:${view.songKey}:`)
+  await enrich(generation, true)
+}
+
 /* ------------------------------------------------------------------ *
  * Translations and romanization
  * ------------------------------------------------------------------ */
@@ -218,7 +229,7 @@ export function targetLanguage(): string {
 
 const realLines = (lyrics: Lyrics) => lyrics.lines.map((line, index) => ({ line, index })).filter(({ line }) => !line.interlude && line.text.trim())
 
-async function translate(lyrics: Lyrics, run: number) {
+async function translate(lyrics: Lyrics, run: number, force = false) {
   const target = targetLanguage()
   const lines = realLines(lyrics)
   const out: (string | null)[] = lyrics.lines.map(() => null)
@@ -238,7 +249,9 @@ async function translate(lyrics: Lyrics, run: number) {
     return
   }
 
-  const need = lines.filter(({ line }) => !settings.skipOwnLanguage || !looksLike(line.text, target))
+  // Never send lines that already read as the target language. This remains true even when
+  // the legacy setting is off: translating an already-native line is both wasteful and noisy.
+  const need = lines.filter(({ line }) => !looksLike(line.text, target))
   if (need.length === 0) {
     translations.value = out
     view.translation = 'done'
@@ -247,10 +260,10 @@ async function translate(lyrics: Lyrics, run: number) {
 
   const chain =
     settings.translateProvider === 'auto'
-      ? ['deepl', 'ai', 'google'].filter((id) => translators.get(id) && !translators.get(id)!.unavailable())
+      ? ['deepl', 'ai', 'libre', 'google'].filter((id) => translators.get(id) && !translators.get(id)!.unavailable())
       : [settings.translateProvider]
   const key = `translation:${view.songKey}:${lyrics.source}:${target}:${chain[0]}`
-  const cached = await kv.get<(string | null)[]>(key)
+  const cached = force ? undefined : await kv.get<(string | null)[]>(key)
   if (run !== generation) return
   if (cached && cached.length === out.length) {
     translations.value = cached
@@ -270,10 +283,10 @@ async function translate(lyrics: Lyrics, run: number) {
     try {
       const result = await provider.translate(need.map(({ line }) => line.text), target, { title: view.lyrics?.lines.length ? queryTitle() : '', artists: queryArtists() })
       if (run !== generation) return
-      need.forEach(({ index }, at) => {
+      for (const [at, { index }] of need.entries()) {
         const text = (result[at] ?? '').trim()
         out[index] = text && text !== lyrics.lines[index].text ? text : null
-      })
+      }
       translations.value = out
       view.translation = 'done'
       void kv.set(key, out)
@@ -290,7 +303,7 @@ async function translate(lyrics: Lyrics, run: number) {
 const queryTitle = () => player.currentSong.value?.title ?? ''
 const queryArtists = () => player.currentSong.value?.artists.map((artist) => artist.name) ?? []
 
-async function romanize(lyrics: Lyrics, run: number) {
+async function romanize(lyrics: Lyrics, run: number, force = false) {
   const lines = realLines(lyrics)
   const out: (string | null)[] = lyrics.lines.map(() => null)
   const todo: { index: number; text: string }[] = []
@@ -308,7 +321,7 @@ async function romanize(lyrics: Lyrics, run: number) {
   }
 
   const key = `romanization:${view.songKey}:${lyrics.source}:${settings.romanizer}`
-  const cached = await kv.get<(string | null)[]>(key)
+  const cached = force ? undefined : await kv.get<(string | null)[]>(key)
   if (run !== generation) return
   if (cached && cached.length === out.length) {
     romanizations.value = cached
@@ -319,7 +332,7 @@ async function romanize(lyrics: Lyrics, run: number) {
   view.romanization = 'working'
   let left = todo
   let lastError = ''
-  const chain = settings.romanizer === 'auto' ? ['builtin', 'ai'] : settings.romanizer === 'builtin' ? ['builtin'] : [settings.romanizer]
+  const chain = settings.romanizer === 'auto' ? ['builtin', 'ai'] : (settings.romanizer === 'builtin' ? ['builtin'] : [settings.romanizer])
   for (const id of chain) {
     if (left.length === 0) break
     const provider = romanizers.get(id)
@@ -333,11 +346,11 @@ async function romanize(lyrics: Lyrics, run: number) {
       const result = await provider.romanize(left.map((item) => item.text), { title: queryTitle(), artists: queryArtists(), japanese })
       if (run !== generation) return
       const rest: typeof left = []
-      left.forEach((item, at) => {
+      for (const [at, item] of left.entries()) {
         const text = result[at]?.trim()
         if (text) out[item.index] = text
         else rest.push(item)
-      })
+      }
       left = rest
     } catch (error) {
       lastError = `${provider.name}: ${messageOf(error)}`
@@ -352,7 +365,7 @@ async function romanize(lyrics: Lyrics, run: number) {
   void kv.set(key, out)
 }
 
-export async function enrich(run = generation) {
+export async function enrich(run = generation, force = false) {
   const lyrics = view.lyrics
   if (!lyrics || lyrics.instrumental) return
   translations.value = []
@@ -360,8 +373,8 @@ export async function enrich(run = generation) {
   view.translation = 'off'
   view.romanization = 'off'
   const jobs: Promise<void>[] = []
-  if (settings.translate) jobs.push(translate(lyrics, run))
-  if (settings.romanize) jobs.push(romanize(lyrics, run))
+  if (settings.translate) jobs.push(translate(lyrics, run, force))
+  if (settings.romanize) jobs.push(romanize(lyrics, run, force))
   await Promise.all(jobs)
 }
 
@@ -390,12 +403,14 @@ export function startFollowing(): () => void {
       () => void enrich(),
     ),
     watch(
-      () => [settings.enabled, settings.sourceOrder.join(), settings.sourcesOff.join(), settings.preferSynced],
+      () => [settings.enabled, settings.sourceOrder.join(","), settings.sourcesOff.join(","), settings.preferSynced],
       () => {
         misses.clear()
         void load(settings.enabled ? player.currentSong.value : null)
       },
     ),
   ]
-  return () => stops.forEach((stop) => stop())
+  return () => {
+    for (const stop of stops) stop()
+  }
 }

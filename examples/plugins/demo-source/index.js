@@ -27,8 +27,8 @@ const NOTES = [
   ['D', 293.66],
   ['E', 329.63],
   ['F', 349.23],
-  ['G', 392.0],
-  ['A', 440.0],
+  ['G', 392],
+  ['A', 440],
   ['B', 493.88],
 ]
 
@@ -48,11 +48,13 @@ const songs = NOTES.map(([note, frequency], index) => ({
 
 /** A short sine tone as a WAV blob URL — playable by the app's <audio> element. */
 function toneUrl(frequency, seconds = 8) {
-  const rate = 22050
+  const rate = 22_050
   const samples = rate * seconds
   const buffer = new ArrayBuffer(44 + samples * 2)
   const view = new DataView(buffer)
-  const text = (offset, value) => [...value].forEach((char, i) => view.setUint8(offset + i, char.charCodeAt(0)))
+  const text = (offset, value) => {
+    for (const [i, char] of [...value].entries()) view.setUint8(offset + i, char.codePointAt(0))
+  }
   text(0, 'RIFF')
   view.setUint32(4, 36 + samples * 2, true)
   text(8, 'WAVEfmt ')
@@ -125,7 +127,7 @@ const demoService = {
     async resolve({ song }) {
       const match = songs.find((item) => item.id === song.id)
       if (!match) throw new Error('Not a demo song')
-      return { url: toneUrl(match.frequency), mimeType: 'audio/wav', bitrate: 352800, contentLength: 44 + 22050 * 8 * 2, expiresAt: Date.now() + 3600_000 }
+      return { url: toneUrl(match.frequency), mimeType: 'audio/wav', bitrate: 352_800, contentLength: 44 + 22_050 * 8 * 2, expiresAt: Date.now() + 3_600_000 }
     },
   },
 }

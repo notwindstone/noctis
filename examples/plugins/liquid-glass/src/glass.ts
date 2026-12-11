@@ -35,7 +35,7 @@ function displacementMap(): string {
 function el(name: string, attributes: Record<string, string | number>, children: Element[] = []): Element {
   const node = document.createElementNS(SVG_NS, name)
   for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value))
-  for (const child of children) node.appendChild(child)
+  for (const child of children) node.append(child)
   return node
 }
 
@@ -79,7 +79,7 @@ export function mountFilters(dispersion = 0) {
     filter('lg-refract', cachedMap, dispersion),
     filter('lg-refract-sm', cachedMap, 0),
   ])
-  document.body.appendChild(defs)
+  document.body.append(defs)
 }
 
 export function unmountFilters() {

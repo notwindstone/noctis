@@ -70,9 +70,9 @@ async function load(filter: string | null = selectedFilter.value, quiet = false)
     const result = await loadHome(filter)
     apply(result)
     writePageCache<HomeResult>('home', result)
-  } catch (cause) {
-    if (quiet && sections.value.length > 0) notify(`Couldn't refresh: ${describeError(cause)}`)
-    else error.value = describeError(cause)
+  } catch (error_) {
+    if (quiet && sections.value.length > 0) notify(`Couldn't refresh: ${describeError(error_)}`)
+    else error.value = describeError(error_)
   } finally {
     loading.value = false
   }
@@ -87,9 +87,9 @@ async function loadMore(): Promise<boolean> {
     sections.value = [...sections.value, ...result.sections]
     hasMore.value = result.hasMore
     return result.sections.length > 0 || result.hasMore
-  } catch (cause) {
+  } catch (error_) {
     // Keep `hasMore`: the next time the end comes into view it tries again, instead of the feed stopping for good.
-    notify(`Couldn't load more: ${describeError(cause)}`)
+    notify(`Couldn't load more: ${describeError(error_)}`)
     return false
   } finally {
     loadingMore.value = false

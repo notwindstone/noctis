@@ -23,6 +23,11 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+function removeEntry(entries: ActionEntry[], entry: ActionEntry) {
+  const index = entries.indexOf(entry)
+  if (index !== -1) entries.splice(index, 1)
+}
+
 export default function offlineWave({ Plugin, Noctis }: PluginScope) {
   const { computed, reactive, ref } = Noctis.packages.vue
   const { library, navigation, offline, player, preferences, snackbar, ui } = Noctis.libs
@@ -115,8 +120,7 @@ export default function offlineWave({ Plugin, Noctis }: PluginScope) {
     if (seed) seeds.push(seed)
     if (player.currentSong.value) seeds.push(player.currentSong.value)
     if (picked.length > 0) seeds.push(picked[picked.length - 1])
-    seeds.push(...library.likedSongs.value.slice(0, 3))
-    seeds.push(...library.history.value.slice(0, 3).map((entry) => entry.song))
+    seeds.push(...library.likedSongs.value.slice(0, 3), ...library.history.value.slice(0, 3).map((entry) => entry.song))
 
     const tried = new Set<string>()
     for (const seedSong of seeds) {
@@ -294,10 +298,6 @@ export default function offlineWave({ Plugin, Noctis }: PluginScope) {
     visible: () => running.value,
   }
 
-  function removeEntry(entries: ActionEntry[], entry: ActionEntry) {
-    const index = entries.indexOf(entry)
-    if (index !== -1) entries.splice(index, 1)
-  }
 
   /* ------------------------------------------------------------------ *
    * Settings
@@ -305,36 +305,45 @@ export default function offlineWave({ Plugin, Noctis }: PluginScope) {
 
   function statusValue(): string {
     switch (state.phase) {
-      case 'generating':
+      case 'generating': {
         return 'Finding songs…'
-      case 'downloading':
+      }
+      case 'downloading': {
         return `${state.done + state.failed} of ${state.total}`
-      case 'done':
+      }
+      case 'done': {
         return state.done === 0 && state.total === 0 ? 'Nothing new' : `${state.done} downloaded${state.failed > 0 ? `, ${state.failed} failed` : ''}`
-      case 'error':
+      }
+      case 'error': {
         return 'Failed'
-      default:
+      }
+      default: {
         return 'Idle'
+      }
     }
   }
 
   function statusDescription(): string {
     switch (state.phase) {
-      case 'generating':
+      case 'generating': {
         return 'Building a wave from your queue, likes and radio'
-      case 'downloading':
+      }
+      case 'downloading': {
         return state.current ? `Now: ${state.current}` : 'Getting ready…'
-      case 'error':
+      }
+      case 'error': {
         return state.error
+      }
       case 'done': {
         const parts: string[] = []
         if (state.skipped > 0) parts.push(`${state.skipped} already offline`)
         if (state.failed > 0) parts.push(`${state.failed} failed`)
         if (state.cancelled) parts.push('stopped')
-        return parts.length > 0 ? parts.join(' • ') : state.done > 0 ? 'Ready for the road' : 'Nothing new to download'
+        return parts.length > 0 ? parts.join(' • ') : (state.done > 0 ? 'Ready for the road' : 'Nothing new to download')
       }
-      default:
+      default: {
         return ''
+      }
     }
   }
 

@@ -48,12 +48,15 @@ const secondLine = computed(() => {
       if (props.number !== undefined && item.duration) parts.push(formatTime(item.duration))
       return parts.filter(Boolean).join(' • ')
     }
-    case 'album':
+    case 'album': {
       return [item.kind ?? 'Album', artistNames(item.artists), item.year].filter(Boolean).join(' • ')
-    case 'playlist':
+    }
+    case 'playlist': {
       return item.subtitle ?? 'Playlist'
-    case 'artist':
+    }
+    case 'artist': {
       return item.subtitle ?? 'Artist'
+    }
   }
   return ''
 })

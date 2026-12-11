@@ -2,7 +2,10 @@ import { describe, expect, test } from 'bun:test'
 import { PluginBase } from '../src/base'
 import { createHookRegistry } from '../src/hooks'
 
+const stopper = () => ({ status: 'stop' as const, response: -1 })
+
 describe('hooks and plugin base', () => {
+
   test('before can stop, after can replace, throwing hooks are skipped', async () => {
     const errors: string[] = []
     const hooks = createHookRegistry(['onCall'] as const, (name, timing) => errors.push(`${name}.${timing}`))
@@ -17,7 +20,6 @@ describe('hooks and plugin base', () => {
     expect(await hooks.wrap('onCall', 1, async (n) => n + 1)).toBe(20)
     expect(errors).toEqual(['onCall.after'])
 
-    const stopper = () => ({ status: 'stop' as const, response: -1 })
     plugin.subscribe('hook::onCall::before::start', stopper)
     expect(await hooks.wrap('onCall', 1, async (n) => n + 1)).toBe(-1)
     plugin.unsubscribe('hook::onCall::before', stopper)

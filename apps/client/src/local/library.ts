@@ -193,14 +193,16 @@ const WHOLE_DEVICE: LocalFolder = { id: DEVICE_FOLDER, name: 'This device', kind
 /** Android: check (not request) the music permission. */
 export async function checkMusicPermission(): Promise<string> {
   if (!nativeMusic) return 'denied'
-  musicPermission.value = (await Noctis.checkMusicPermission().catch(() => ({ state: 'denied' }))).state
+  const permission = await Noctis.checkMusicPermission().catch(() => ({ state: 'denied' }))
+  musicPermission.value = permission.state
   return musicPermission.value
 }
 
 /** Android: ask for the music permission, then scan. Resolves to the new state. */
 export async function requestMusicAccess(): Promise<string> {
   if (!nativeMusic) return 'denied'
-  musicPermission.value = (await Noctis.requestMusicPermission().catch(() => ({ state: 'denied' }))).state
+  const permission = await Noctis.requestMusicPermission().catch(() => ({ state: 'denied' }))
+  musicPermission.value = permission.state
   if (musicPermission.value === 'granted') {
     scanWholeDevice.value = true
     await scanLocalLibrary()
@@ -326,11 +328,12 @@ export async function scanLocalLibrary(only?: string): Promise<number> {
 const treeId = (uri: string) => decodeURIComponent(uri.split('/tree/')[1]?.split('/document/')[0] ?? '').replace(/\/+$/, '')
 
 /** How a folder being added relates to one already in the list. */
+const under = (parent: string, child: string) => child.startsWith(/[:/]$/.test(parent) ? parent : `${parent}/`)
+
 async function relation(existing: LocalFolder, added: { uri?: string; handle?: DirectoryHandle }): Promise<'same' | 'inside' | 'contains' | null> {
   if (existing.uri && added.uri) {
     const a = treeId(existing.uri)
     const b = treeId(added.uri)
-    const under = (parent: string, child: string) => child.startsWith(/[:/]$/.test(parent) ? parent : `${parent}/`)
     if (a === b) return 'same'
     if (under(a, b)) return 'inside'
     if (under(b, a)) return 'contains'
@@ -396,8 +399,9 @@ export async function removeLocalFolder(id: string) {
   if (!folder) return
   localFolders.value = localFolders.value.filter((item) => item.id !== id)
   localTracks.value = localTracks.value.filter((track) => track.folderId !== id)
-  if (folder.kind === 'android' && folder.uri) await Noctis.releaseMusicFolder({ uri: folder.uri }).catch(() => {})
-  else await idbDelete(`handle:${id}`)
+  await (folder.kind === 'android' && folder.uri
+    ? Noctis.releaseMusicFolder({ uri: folder.uri }).catch(() => {})
+    : idbDelete(`handle:${id}`))
   await save()
 }
 
@@ -412,7 +416,8 @@ export async function localTrackUrl(track: LocalTrack): Promise<string> {
   let dir: FileSystemDirectoryHandle = handle
   const parts = track.path.split('/')
   for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part)
-  const file = await (await dir.getFileHandle(parts.at(-1)!)).getFile()
+  const fileHandle = await dir.getFileHandle(parts.at(-1)!)
+  const file = await fileHandle.getFile()
   return URL.createObjectURL(file)
 }
 
@@ -428,6 +433,6 @@ const normalize = (value: string) =>
 /** The same song on this device (title and an artist match), if any. */
 export function findLocalMatch(title: string, artists: string[]): LocalTrack | undefined {
   const wanted = normalize(title)
-  const names = new Set(artists.map(normalize))
+  const names = new Set(artists.map((name) => normalize(name)))
   return localTracks.value.find((track) => normalize(track.title) === wanted && (names.has(normalize(track.artist)) || names.has(normalize(track.albumArtist))))
 }

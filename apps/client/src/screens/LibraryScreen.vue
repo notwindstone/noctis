@@ -69,7 +69,8 @@ async function loadRemote(quiet = false) {
 
 async function loadServerLists() {
   // The server's own library already lists them when it is the active service.
-  serverLists.value = activeService.value?.id === 'noctis-server' ? [] : (await ownPlaylists(false)).filter((item) => item.source !== LOCAL_PLAYLISTS)
+  const lists = activeService.value?.id === 'noctis-server' ? [] : await ownPlaylists(false)
+  serverLists.value = lists.filter((item) => item.source !== LOCAL_PLAYLISTS)
 }
 
 // Playlists made, changed or deleted anywhere.
@@ -120,19 +121,19 @@ const tiles = computed<Tile[]>(() => [
   {
     id: 'downloads',
     title: 'Downloads',
-    detail: downloads.value.length ? `${songCount(downloads.value.length)} • ${formatBytes(usage.value.download)}` : 'Offline songs',
+    detail: downloads.value.length > 0 ? `${songCount(downloads.value.length)} • ${formatBytes(usage.value.download)}` : 'Offline songs',
     icon: 'downloaded',
   },
   {
     id: 'cached',
     title: 'Cached',
-    detail: cached.value.length ? `${songCount(cached.value.length)} • ${formatBytes(usage.value.cache)}` : 'Played songs',
+    detail: cached.value.length > 0 ? `${songCount(cached.value.length)} • ${formatBytes(usage.value.cache)}` : 'Played songs',
     icon: 'cached',
   },
   {
     id: 'history',
     title: 'Recently played',
-    detail: history.value.length ? songCount(history.value.length) : 'Nothing yet',
+    detail: history.value.length > 0 ? songCount(history.value.length) : 'Nothing yet',
     icon: 'history',
   },
   // Only where there's music, or a way to add some.
@@ -141,7 +142,7 @@ const tiles = computed<Tile[]>(() => [
         {
           id: 'local' as const,
           title: 'Local music',
-          detail: localTracks.value.length ? songCount(localTracks.value.length) : 'Add music',
+          detail: localTracks.value.length > 0 ? songCount(localTracks.value.length) : 'Add music',
           icon: 'device-music' as const,
         },
       ]

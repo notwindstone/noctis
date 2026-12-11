@@ -12,7 +12,8 @@ bun run pack-plugin examples/plugins/lyrics   # → dist-plugins/lyrics.noctis (
 
 - **Sources**, asked in parallel, best result wins (word-synced > line-synced > plain, or
   strictly by your order): your own files, YouLyPlus (Apple-sourced, word by word), BetterLyrics
-  (needs a boidu.dev key), Musixmatch, NetEase, QQ Music, KuGou, LRCLIB, Unison, Genius.
+  (needs a boidu.dev key), Paxsenix (needs an API key), SimpMusic (YouTube Music tracks), Musixmatch,
+  NetEase, QQ Music, KuGou, LRCLIB, Unison, Genius.
   Settings → Lyrics lists them; drag to reorder, tap to switch one off. The lyrics screen's ⋮ menu picks another
   source for a song, shifts the timing, attaches a `.lrc`, `.ttml` (word by word, duets,
   background vocals) or `.srt` file, or searches again. Results are cached in IndexedDB.
@@ -33,9 +34,7 @@ bun run pack-plugin examples/plugins/lyrics   # → dist-plugins/lyrics.noctis (
 
 ## Limits
 
-- Sources borrowed from ArchiveTune's list that aren't here: SimpMusic (its API answers 403 to
-  anything but its own app), Binimum's lookup (behind a Cloudflare challenge), Paxsenix
-  (needs a key; it re-serves Apple Music, Musixmatch and Spotify lyrics), Megalobiz
+- Sources borrowed from ArchiveTune's list that aren't here: Binimum's lookup (behind a Cloudflare challenge), Megalobiz
   (HTML scraping) and YouTube's own lyrics and subtitles. Add one with `registerSource`.
 - BetterLyrics and Unison are one maintainer's service; BetterLyrics refuses uncached
   queries without a key, and Unison has few songs.

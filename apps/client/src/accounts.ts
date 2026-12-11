@@ -31,7 +31,11 @@ export const accountEntries = computed<[string, AccountEntry][]>(() => {
   for (const [id, service] of Object.entries(services)) {
     if (registered[id] || !service.account) continue
     const account = service.account
-    list.push([id, { get name() { return service.name }, icon: service.icon, account }])
+    list.push([id, {
+      get name() { return service.name },
+      icon: service.icon,
+      account,
+    }])
   }
   for (const [id, entry] of Object.entries(registered)) if (!entry.hidden) list.push([id, entry])
   return list

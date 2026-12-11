@@ -65,7 +65,7 @@ function resolve(code: string): string {
 export const languagePreference = persisted<string>('noctis:language', SYSTEM_LANGUAGE, (value) => typeof value === 'string')
 
 /** Languages the system asks for (navigator.languages), most wanted first. */
-const systemLanguages = ref<readonly string[]>(typeof navigator === 'undefined' ? ['en'] : navigator.languages?.length ? navigator.languages : [navigator.language])
+const systemLanguages = ref<readonly string[]>(typeof navigator === 'undefined' ? ['en'] : (navigator.languages?.length ? navigator.languages : [navigator.language]))
 if (typeof window !== 'undefined') {
   window.addEventListener('languagechange', () => {
     systemLanguages.value = navigator.languages?.length ? navigator.languages : [navigator.language]

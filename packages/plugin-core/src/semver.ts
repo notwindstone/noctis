@@ -87,43 +87,52 @@ function comparatorsFor(token: string): Comparator[] | null {
   switch (op[1]) {
     case '^': {
       // Changes that don't modify the left-most non-zero part.
-      const upper = major > 0 || parts === 1 ? v(major + 1, 0, 0) : minor > 0 || parts === 2 ? v(0, minor + 1, 0) : v(0, 0, patch + 1)
+      const upper = major > 0 || parts === 1 ? v(major + 1, 0, 0) : (minor > 0 || parts === 2 ? v(0, minor + 1, 0) : v(0, 0, patch + 1))
       return [{ op: '>=', version: base }, { op: '<', version: upper }]
     }
     case '~': {
       const upper = parts === 1 ? v(major + 1, 0, 0) : v(major, minor + 1, 0)
       return [{ op: '>=', version: base }, { op: '<', version: upper }]
     }
-    case '>':
+    case '>': {
       if (parts < 3) return [{ op: '>=', version: parts === 1 ? v(major + 1, 0, 0) : v(major, minor + 1, 0) }]
       return [{ op: '>', version: base }]
-    case '<=':
+    }
+    case '<=': {
       if (parts < 3) return [{ op: '<', version: parts === 1 ? v(major + 1, 0, 0) : v(major, minor + 1, 0) }]
       return [{ op: '<=', version: base }]
+    }
     case '<':
-    case '>=':
+    case '>=': {
       return [{ op: op[1], version: base }]
-    default:
+    }
+    default: {
       // "1.2.3" / "=1.2.3" exactly; "1.2" / "1.x" any version within.
       if (parts === 3) return [{ op: '=', version: base }]
       if (parts === 0) return []
       return [{ op: '>=', version: base }, { op: '<', version: parts === 1 ? v(major + 1, 0, 0) : v(major, minor + 1, 0) }]
+    }
   }
 }
 
 function test(version: Version, comparator: Comparator): boolean {
   const order = compareVersions(version, comparator.version)
   switch (comparator.op) {
-    case '<':
+    case '<': {
       return order < 0
-    case '<=':
+    }
+    case '<=': {
       return order <= 0
-    case '>':
+    }
+    case '>': {
       return order > 0
-    case '>=':
+    }
+    case '>=': {
       return order >= 0
-    case '=':
+    }
+    case '=': {
       return order === 0
+    }
   }
 }
 

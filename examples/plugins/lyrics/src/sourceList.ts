@@ -8,6 +8,13 @@ const { haptic } = Noctis.libs.haptics
  * The sources, in the order they win ties. Drag the handle to reorder (like Up next);
  * tap a row to switch the source on or off.
  */
+function toggle(id: string) {
+  haptic(settings.sourcesOff.includes(id) ? 'toggleOn' : 'toggleOff')
+  settings.sourcesOff = settings.sourcesOff.includes(id) ? settings.sourcesOff.filter((other) => other !== id) : [...settings.sourcesOff, id]
+}
+
+const shown = () => settings.sourceOrder.filter((id) => sources.has(id))
+
 export const SourceList = defineComponent({
   name: 'LyricsSourceList',
   setup() {
@@ -19,7 +26,6 @@ export const SourceList = defineComponent({
     let rowHeight = 56
     let lastTarget = 0
 
-    const shown = () => settings.sourceOrder.filter((id) => sources.has(id))
 
     function targetFor(from: number, offset: number): number {
       return Math.min(shown().length - 1, Math.max(0, from + Math.round(offset / rowHeight)))
@@ -65,28 +71,24 @@ export const SourceList = defineComponent({
       haptic('gestureEnd')
 
       // Where every row is now, so the dropped one glides from under the finger.
-      const rows = Array.from(list.value?.querySelectorAll<HTMLElement>('.lyr-src-row') ?? [])
+      const rows = [...list.value?.querySelectorAll<HTMLElement>('.lyr-src-row') ?? []]
       const before = new Map(rows.map((row) => [row.dataset.id!, row.getBoundingClientRect().top]))
       settling.value = true
       dragId.value = null
       dragOffset.value = 0
       if (to !== from) {
-        const moved = ids.slice()
+        const moved = [...ids]
         moved.splice(to, 0, moved.splice(from, 1)[0])
         settings.sourceOrder = [...moved, ...settings.sourceOrder.filter((other) => !sources.has(other))]
       }
       await nextTick()
-      for (const row of Array.from(list.value?.querySelectorAll<HTMLElement>('.lyr-src-row') ?? [])) {
+      for (const row of list.value?.querySelectorAll<HTMLElement>('.lyr-src-row') ?? []) {
         const delta = (before.get(row.dataset.id!) ?? 0) - row.getBoundingClientRect().top
         if (Math.abs(delta) > 1) row.animate([{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0)' }], { duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
       }
       requestAnimationFrame(() => (settling.value = false))
     }
 
-    function toggle(id: string) {
-      haptic(settings.sourcesOff.includes(id) ? 'toggleOn' : 'toggleOff')
-      settings.sourcesOff = settings.sourcesOff.includes(id) ? settings.sourcesOff.filter((other) => other !== id) : [...settings.sourcesOff, id]
-    }
 
     return () => {
       const ids = shown()

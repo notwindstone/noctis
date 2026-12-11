@@ -157,7 +157,7 @@ function setupEdgeSwipe() {
     (event) => {
       const target = activeTarget.value
       if (!target || event.button !== 0) return
-      const edge = event.clientX <= EDGE ? 'left' : event.clientX >= window.innerWidth - EDGE ? 'right' : null
+      const edge = event.clientX <= EDGE ? 'left' : (event.clientX >= window.innerWidth - EDGE ? 'right' : null)
       if (!edge) return
       // Like the system gesture, an edge swipe belongs to back, not to whatever is underneath.
       event.stopPropagation()

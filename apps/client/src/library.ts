@@ -105,8 +105,8 @@ export const listenedArtists = computed<Artist[]>(() => {
     }
   }
 
-  history.value.forEach((entry, index) => add(entry.song, 1 + 1 / (index + 1)))
-  likedSongs.value.forEach((song) => add(song, 2))
+  for (const [index, entry] of history.value.entries()) add(entry.song, 1 + 1 / (index + 1))
+  for (const song of likedSongs.value) add(song, 2)
 
   return [...scores.values()]
     .sort((a, b) => b.score - a.score)

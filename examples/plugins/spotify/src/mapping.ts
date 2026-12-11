@@ -114,14 +114,18 @@ export function toPlaylist(playlist: Raw | null): Playlist | null {
 export function toItem(node: Raw | null | undefined): Item | null {
   const entity = unwrap(node)
   switch (typeOf(entity?.uri ?? '')) {
-    case 'track':
+    case 'track': {
       return toSong(entity)
-    case 'album':
+    }
+    case 'album': {
       return toAlbum(entity)
-    case 'artist':
+    }
+    case 'artist': {
       return toArtist(entity)
-    case 'playlist':
+    }
+    case 'playlist': {
       return toPlaylist(entity)
+    }
   }
   return null
 }

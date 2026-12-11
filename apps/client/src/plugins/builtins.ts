@@ -37,7 +37,8 @@ function goToArtist(artists: ArtistRef[]) {
 }
 
 async function songsOf(item: Album | Playlist): Promise<Song[]> {
-  return item.type === 'album' ? (await getAlbum(item.id, item.source)).songs : (await getPlaylist(item.id, item.source)).songs
+  const collection = item.type === 'album' ? await getAlbum(item.id, item.source) : await getPlaylist(item.id, item.source)
+  return collection.songs
 }
 
 /** A link to share for an item, from its service (empty when it has none). */
@@ -169,8 +170,53 @@ function registerBuiltInActions() {
 
 const hasLink = ({ item }: MenuContext) => linkFor(item) !== ''
 
+const collection = (kind: 'album' | 'playlist'): ActionEntry<MenuContext<Album | Playlist>>[] => [
+  { id: 'play', icon: 'play', label: 'Play', action: 'collection.play', visible: ({ item }) => !(item.type === 'playlist' && item.radio), group: 'play' },
+  {
+    group: 'play',
+    id: 'play-radio',
+    icon: 'play',
+    label: 'Play',
+    action: 'playlist.playRadio',
+    visible: ({ item }) => item.type === 'playlist' && Boolean(item.radio),
+  },
+  {
+    group: 'play',
+    id: 'shuffle',
+    icon: 'shuffle',
+    label: 'Shuffle',
+    action: 'collection.shuffle',
+    visible: ({ item }) => !(item.type === 'playlist' && item.radio),
+  },
+  {
+    group: 'play',
+    id: 'add-to-queue',
+    icon: 'add-queue',
+    label: 'Add to queue',
+    action: 'collection.addToQueue',
+    visible: ({ item }) => !(item.type === 'playlist' && item.radio),
+  },
+  {
+    group: 'library',
+    id: 'add-to-playlist',
+    icon: 'playlist-add',
+    label: 'Add to playlist',
+    action: 'collection.addToPlaylist',
+    visible: ({ item }) => !(item.type === 'playlist' && item.radio),
+  },
+  {
+    group: 'go',
+    id: 'open',
+    icon: kind === 'album' ? 'album' : 'playlist',
+    label: kind === 'album' ? 'Open album' : 'Open playlist',
+    action: 'collection.open',
+    visible: ({ item }) => !(item.type === 'playlist' && item.radio),
+  },
+]
+
+const isPlaying = (item: Song) => currentSong.value?.id === item.id && currentSong.value?.source === item.source
+
 function defineBuiltInEntries() {
-  const isPlaying = (item: Song) => currentSong.value?.id === item.id && currentSong.value?.source === item.source
   const song: ActionEntry<MenuContext<Song>>[] = [
     // In the player's menu (the song that's playing): where its audio comes from.
     // Not "Play from…": it sat right above "Play from here" and read as the same thing.
@@ -236,49 +282,6 @@ function defineBuiltInEntries() {
     { id: 'copy-link', icon: 'share', label: 'Copy link', action: 'item.copyLink', visible: hasLink, group: 'share' },
   ]
 
-  const collection = (kind: 'album' | 'playlist'): ActionEntry<MenuContext<Album | Playlist>>[] => [
-    { id: 'play', icon: 'play', label: 'Play', action: 'collection.play', visible: ({ item }) => !(item.type === 'playlist' && item.radio), group: 'play' },
-    {
-      group: 'play',
-      id: 'play-radio',
-      icon: 'play',
-      label: 'Play',
-      action: 'playlist.playRadio',
-      visible: ({ item }) => item.type === 'playlist' && Boolean(item.radio),
-    },
-    {
-      group: 'play',
-      id: 'shuffle',
-      icon: 'shuffle',
-      label: 'Shuffle',
-      action: 'collection.shuffle',
-      visible: ({ item }) => !(item.type === 'playlist' && item.radio),
-    },
-    {
-      group: 'play',
-      id: 'add-to-queue',
-      icon: 'add-queue',
-      label: 'Add to queue',
-      action: 'collection.addToQueue',
-      visible: ({ item }) => !(item.type === 'playlist' && item.radio),
-    },
-    {
-      group: 'library',
-      id: 'add-to-playlist',
-      icon: 'playlist-add',
-      label: 'Add to playlist',
-      action: 'collection.addToPlaylist',
-      visible: ({ item }) => !(item.type === 'playlist' && item.radio),
-    },
-    {
-      group: 'go',
-      id: 'open',
-      icon: kind === 'album' ? 'album' : 'playlist',
-      label: kind === 'album' ? 'Open album' : 'Open playlist',
-      action: 'collection.open',
-      visible: ({ item }) => !(item.type === 'playlist' && item.radio),
-    },
-  ]
 
   const album: ActionEntry<MenuContext<Album>>[] = [
     ...collection('album'),
@@ -326,7 +329,7 @@ function defineBuiltInEntries() {
       icon: ({ song }) => (offlineState(song.id) === 'downloaded' ? 'downloaded' : 'download'),
       label: ({ song }) => {
         const state = offlineState(song.id)
-        return state === 'downloaded' ? 'Downloaded' : state === 'downloading' ? 'Downloading' : 'Download'
+        return state === 'downloaded' ? 'Downloaded' : (state === 'downloading' ? 'Downloading' : 'Download')
       },
       filled: ({ song }) => offlineState(song.id) === 'downloaded',
       progress: ({ song }) => (offlineState(song.id) === 'downloading' ? (transfers.get(song.id)?.progress ?? 0) : undefined),
@@ -365,14 +368,18 @@ export function defineBuiltIns() {
 /** Collection holding the menu entries for an item's type. */
 export function menuCollection(item: Item): ActionEntry[] {
   switch (item.type) {
-    case 'song':
+    case 'song': {
       return ActionCollections.songMenu
-    case 'album':
+    }
+    case 'album': {
       return ActionCollections.albumMenu
-    case 'playlist':
+    }
+    case 'playlist': {
       return ActionCollections.playlistMenu
-    case 'artist':
+    }
+    case 'artist': {
       return ActionCollections.artistMenu
+    }
   }
 }
 

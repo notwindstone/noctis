@@ -138,7 +138,7 @@ const appearanceBlocks: SettingsBlock[] = [
     {
       id: 'theme',
       get icon() {
-        return mode.value === 'dark' ? 'dark' : mode.value === 'light' ? 'light' : 'auto'
+        return mode.value === 'dark' ? 'dark' : (mode.value === 'light' ? 'light' : 'auto')
       },
       title: 'Theme',
       select: {
@@ -168,23 +168,27 @@ const appearanceBlocks: SettingsBlock[] = [
       icon: 'wallpaper',
       title: 'Dynamic colour',
       get value() {
+        // Desktops have no wallpaper colour to offer, so there it's simply the preset.
+        if (isDesktop) return SOURCE_LABELS[effectiveColorSource.value]
         const label = SOURCE_LABELS[colorSource.value]
         return colorSource.value === effectiveColorSource.value ? label : `${label} (unavailable here, using preset)`
       },
       select: {
         get options() {
           return [
-            {
-              value: 'system',
-              label: 'Wallpaper',
-              description: supportsSystemColor.value ? 'Material You colours from your wallpaper' : 'Needs Android 12 or later',
-            },
+            ...(isDesktop
+              ? []
+              : [{
+                  value: 'system',
+                  label: 'Wallpaper',
+                  description: supportsSystemColor.value ? 'Material You colours from your wallpaper' : 'Needs Android 12 or later',
+                }]),
             { value: 'artwork', label: 'Album art', description: 'The whole app follows what is playing' },
             { value: 'seed', label: 'Preset colour', description: 'Pick one of the colours below' },
           ]
         },
         get value() {
-          return colorSource.value
+          return isDesktop ? effectiveColorSource.value : colorSource.value
         },
         set(value) {
           colorSource.value = value as ColorSource
@@ -222,14 +226,15 @@ const QUALITY_OPTIONS: { value: AudioQuality; label: string; description: string
 ]
 
 const secondsLabel = (seconds: number) =>
-  seconds >= 3600 && seconds % 3600 === 0 ? `${seconds / 3600} h` : seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`
+  seconds >= 3600 && seconds % 3600 === 0 ? `${seconds / 3600} h` : (seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`)
 
 /** "45", "2 min", "1.5 h" → seconds (a bare number counts in `bare` seconds' units); null if it isn't a length. */
 function parseLength(text: string, bare = 1): string | null {
   const match = /^(\d+(?:[.,]\d+)?)\s*(s|sec|с|сек|m|min|м|мин|h|ч)?\.?$/i.exec(text)
   if (!match) return null
   const unit = (match[2] ?? '').toLowerCase()
-  const factor = !unit ? bare : /^(h|ч)$/.test(unit) ? 3600 : /^(m|min|м|мин)$/.test(unit) ? 60 : 1
+  const unitSeconds = /^(h|ч)$/.test(unit) ? 3600 : (/^(m|min|м|мин)$/.test(unit) ? 60 : 1)
+  const factor = unit ? unitSeconds : bare
   const seconds = Math.round(Number(match[1].replace(',', '.')) * factor)
   return seconds > 0 ? String(seconds) : null
 }
@@ -368,7 +373,9 @@ const playbackBlocks: SettingsBlock[] = [
     {
       id: 'lock-screen',
       icon: 'lockscreen',
-      title: 'Lock screen controls',
+      get title() {
+        return isDesktop ? 'System media controls' : 'Lock screen controls'
+      },
       get description() {
         return isDesktop
           ? 'Song, play/pause and skip in the system media controls (volume flyout, lock screen). Off: Noctis only reacts to the media keys. Takes effect after a restart.'
@@ -404,7 +411,7 @@ const playbackBlocks: SettingsBlock[] = [
       },
       toggle: bool(liveBars),
     },
-    { id: 'haptics', icon: 'vibrate', title: 'Haptic feedback', description: 'A soft tap on touches', toggle: bool(hapticsEnabled) },
+    { id: 'haptics', icon: 'vibrate', title: 'Haptic feedback', description: 'A soft tap on touches', hidden: isDesktop, toggle: bool(hapticsEnabled) },
   ]),
 ]
 
@@ -523,7 +530,7 @@ const contentBlocks: SettingsBlock[] = [
  * ------------------------------------------------------------------ */
 
 const CACHE_SIZES = [128, 256, 512, 1024, 2048, 0]
-const cacheLabel = (mb: number) => (mb === 0 ? 'Unlimited' : mb >= 1024 ? `${Math.round((mb / 1024) * 100) / 100} GB` : `${mb} MB`)
+const cacheLabel = (mb: number) => (mb === 0 ? 'Unlimited' : (mb >= 1024 ? `${Math.round((mb / 1024) * 100) / 100} GB` : `${mb} MB`))
 
 const storageBlocks: SettingsBlock[] = [
   { id: 'meter', type: 'component', component: StorageMeter },
@@ -764,11 +771,19 @@ export function defineBuiltInSettings() {
     playbackBlocks,
     'noctis',
   )
-  defineSection({ id: 'content', icon: 'language', get title() { return t('Content') }, description: 'Service, content language and region' }, contentBlocks, 'noctis')
+  defineSection(
+    { id: 'content', icon: 'language', get title() { return t('Content') }, description: 'Service, content language and region' },
+    contentBlocks,
+    'noctis',
+  )
   defineSection(
     { id: 'storage', icon: 'storage', get title() { return t('Storage') }, description: 'Downloads, cache and history' },
     storageBlocks,
     'noctis',
   )
-  defineSection({ id: 'about', icon: 'info', get title() { return t('About') }, description: 'Version and credits' }, aboutBlocks, 'noctis')
+  defineSection(
+    { id: 'about', icon: 'info', get title() { return t('About') }, description: 'Version and credits' },
+    aboutBlocks,
+    'noctis',
+  )
 }

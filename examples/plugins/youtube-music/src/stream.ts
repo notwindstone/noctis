@@ -51,7 +51,7 @@ export async function resolveStream({ song, efficient }: { song: Song; efficient
     sampleRate: Number(format.audio_sample_rate) || undefined,
     contentLength: format.content_length,
     loudnessDb: format.loudness_db,
-    expiresAt: expires instanceof Date ? expires.getTime() : Date.now() + 5 * 3600_000,
+    expiresAt: expires instanceof Date ? expires.getTime() : Date.now() + 5 * 3_600_000,
     // googlevideo has no CORS: downloads in the browser go through the dev proxy.
     fetchUrl: proxiedUrl(url),
     fetchHeaders: { 'user-agent': DESKTOP_UA },

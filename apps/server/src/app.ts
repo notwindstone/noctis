@@ -4,7 +4,7 @@ import { handshakeFor, noctisRoutes, SERVER_VERSION } from './noctis/routes'
 import type { Services } from './services'
 import { createSubsonic } from './subsonic/router'
 
-export { SERVER_VERSION }
+export { SERVER_VERSION } from './noctis/routes'
 
 /**
  * The server's HTTP surface:
@@ -22,11 +22,13 @@ export { SERVER_VERSION }
 /** Routes a client can call before it has the required plugins. */
 const OPEN_ROUTES = [/^\/api\/noctis\/v1\/(info|handshake|plugins|auth\/[a-z]+)$/, /^\/api\/noctis\/v1\/plugins\/[^/]+\/client\.noctis$/]
 
+const platformOf = (request: Request) => request.headers.get(PLATFORM_HEADER)
+
+const clientPluginsOf = (request: Request) => decodePluginsHeader(request.headers.get(PLUGINS_HEADER))
+
 export function createApp(services: Services) {
   const { config, plugins } = services
   const subsonic = createSubsonic(services, SERVER_VERSION)
-  const clientPluginsOf = (request: Request) => decodePluginsHeader(request.headers.get(PLUGINS_HEADER))
-  const platformOf = (request: Request) => request.headers.get(PLATFORM_HEADER)
 
   return new Elysia()
     .onBeforeHandle(async ({ request }) => {

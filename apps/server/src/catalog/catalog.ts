@@ -280,7 +280,8 @@ export class Catalog {
           removed += result.count
         }
       } else {
-        removed = (await tx`DELETE FROM song_sources WHERE provider = ${provider}`).count
+        const result = await tx`DELETE FROM song_sources WHERE provider = ${provider}`
+        removed = result.count
       }
       await tx`DELETE FROM songs s WHERE NOT EXISTS (SELECT 1 FROM song_sources WHERE song_id = s.id)`
       await tx`DELETE FROM albums al WHERE NOT EXISTS (SELECT 1 FROM songs WHERE album_id = al.id)`
@@ -347,31 +348,38 @@ export class Catalog {
     let where = sql``
     let order = sql`lower(al.name)`
     switch (type) {
-      case 'random':
+      case 'random': {
         order = sql`random()`
         break
-      case 'newest':
+      }
+      case 'newest': {
         order = sql`al.created DESC`
         break
-      case 'frequent':
+      }
+      case 'frequent': {
         where = sql`WHERE al.play_count > 0`
         order = sql`al.play_count DESC`
         break
-      case 'recent':
+      }
+      case 'recent': {
         where = sql`WHERE al.play_count > 0`
         order = sql`(SELECT MAX(p.at) FROM plays p JOIN songs x ON x.id = p.song_id WHERE p.user_id = ${user} AND x.album_id = al.id) DESC`
         break
-      case 'starred':
+      }
+      case 'starred': {
         where = sql`WHERE al.starred IS NOT NULL`
         order = sql`al.starred DESC`
         break
-      case 'highest':
+      }
+      case 'highest': {
         where = sql`WHERE al.rating IS NOT NULL`
         order = sql`al.rating DESC`
         break
-      case 'alphabeticalByArtist':
+      }
+      case 'alphabeticalByArtist': {
         order = sql`lower(al.artist_name), lower(al.name)`
         break
+      }
       case 'byYear': {
         const from = options.fromYear ?? 0
         const to = options.toYear ?? 9999
@@ -379,9 +387,10 @@ export class Catalog {
         order = from <= to ? sql`al.year, al.name` : sql`al.year DESC, al.name`
         break
       }
-      case 'byGenre':
+      case 'byGenre': {
         where = sql`WHERE lower(al.genre) = lower(${options.genre ?? ''})`
         break
+      }
     }
     // Wrapped, so the computed columns can be filtered and sorted on.
     return await sql`SELECT * FROM (${this.albumSelect(user)}) al ${where} ORDER BY ${order} LIMIT ${options.size} OFFSET ${options.offset}`
@@ -390,8 +399,8 @@ export class Catalog {
   async randomSongs(options: { size: number; genre?: string; fromYear?: number; toYear?: number }, user = 0): Promise<SongRow[]> {
     const sql = this.sql
     const genre = options.genre ? sql`AND lower(s.genre) = lower(${options.genre})` : sql``
-    const from = options.fromYear !== undefined ? sql`AND s.year >= ${options.fromYear}` : sql``
-    const to = options.toYear !== undefined ? sql`AND s.year <= ${options.toYear}` : sql``
+    const from = options.fromYear === undefined ? sql`` : sql`AND s.year >= ${options.fromYear}`
+    const to = options.toYear === undefined ? sql`` : sql`AND s.year <= ${options.toYear}`
     return await sql`${this.songSelect(user)} WHERE TRUE ${genre} ${from} ${to} ORDER BY random() LIMIT ${options.size}`
   }
 
@@ -412,7 +421,7 @@ export class Catalog {
   async search(query: string, counts: { artist: [number, number]; album: [number, number]; song: [number, number] }, user = 0) {
     const text = query.trim().replace(/^"|"$/g, '')
     const whole = like(text)
-    const words = this.sql.array(text.split(/\s+/).filter(Boolean).map(like).concat(text ? [] : ['%']), 'text')
+    const words = this.sql.array(text ? text.split(/\s+/).filter(Boolean).map((word) => like(word)) : ['%'], 'text')
     const [artists, albums, songs] = await Promise.all([
       counts.artist[0] > 0
         ? this.sql`${this.artistSelect(user)} WHERE ar.name ILIKE ALL(${words}) ORDER BY (ar.name ILIKE ${whole}) DESC, lower(ar.sort_name) LIMIT ${counts.artist[0]} OFFSET ${counts.artist[1]}`
@@ -445,15 +454,18 @@ export class Catalog {
   async coverOf(id: string): Promise<string | null> {
     let row
     switch (this.kindOf(id)) {
-      case 'song':
+      case 'song': {
         ;[row] = await this.sql`SELECT COALESCE(s.cover, al.cover) AS cover FROM songs s JOIN albums al ON al.id = s.album_id WHERE s.id = ${id}`
         break
-      case 'album':
+      }
+      case 'album': {
         ;[row] = await this.sql`SELECT COALESCE(cover, (SELECT cover FROM songs WHERE album_id = ${id} AND cover IS NOT NULL LIMIT 1)) AS cover FROM albums WHERE id = ${id}`
         break
-      case 'artist':
+      }
+      case 'artist': {
         ;[row] = await this.sql`SELECT COALESCE(cover, (SELECT cover FROM albums WHERE artist_id = ${id} AND cover IS NOT NULL LIMIT 1)) AS cover FROM artists WHERE id = ${id}`
         break
+      }
     }
     return row?.cover ?? null
   }
@@ -465,8 +477,9 @@ export class Catalog {
       for (const id of ids) {
         const kind = this.kindOf(id)
         if (!kind || kind === 'playlist') continue
-        if (starred) await tx`INSERT INTO stars (user_id, kind, item_id, at) VALUES (${user}, ${kind}, ${id}, ${Date.now()}) ON CONFLICT DO NOTHING`
-        else await tx`DELETE FROM stars WHERE user_id = ${user} AND item_id = ${id}`
+        await (starred
+          ? tx`INSERT INTO stars (user_id, kind, item_id, at) VALUES (${user}, ${kind}, ${id}, ${Date.now()}) ON CONFLICT DO NOTHING`
+          : tx`DELETE FROM stars WHERE user_id = ${user} AND item_id = ${id}`)
       }
     })
   }
@@ -474,14 +487,15 @@ export class Catalog {
   async starred(user: number) {
     const rows: { kind: string; item_id: string }[] = await this.sql`SELECT kind, item_id FROM stars WHERE user_id = ${user} ORDER BY at DESC`
     const ids = (kind: string) => rows.filter((row) => row.kind === kind).map((row) => row.item_id)
-    const artists = ids('artist').length ? await this.sql`${this.artistSelect(user)} WHERE ar.id IN ${this.sql(ids('artist'))}` : []
-    const albums = ids('album').length ? await this.sql`${this.albumSelect(user)} WHERE al.id IN ${this.sql(ids('album'))}` : []
+    const artists = ids('artist').length > 0 ? await this.sql`${this.artistSelect(user)} WHERE ar.id IN ${this.sql(ids('artist'))}` : []
+    const albums = ids('album').length > 0 ? await this.sql`${this.albumSelect(user)} WHERE al.id IN ${this.sql(ids('album'))}` : []
     return { artists: artists as ArtistRow[], albums: albums as AlbumRow[], songs: await this.songs(ids('song'), user) }
   }
 
   async setRating(user: number, id: string, rating: number) {
-    if (rating === 0) await this.sql`DELETE FROM ratings WHERE user_id = ${user} AND item_id = ${id}`
-    else await this.sql`INSERT INTO ratings (user_id, item_id, rating) VALUES (${user}, ${id}, ${rating}) ON CONFLICT (user_id, item_id) DO UPDATE SET rating = EXCLUDED.rating`
+    await (rating === 0
+      ? this.sql`DELETE FROM ratings WHERE user_id = ${user} AND item_id = ${id}`
+      : this.sql`INSERT INTO ratings (user_id, item_id, rating) VALUES (${user}, ${id}, ${rating}) ON CONFLICT (user_id, item_id) DO UPDATE SET rating = EXCLUDED.rating`)
   }
 
   async scrobble(user: number, songId: string, at = Date.now()) {
@@ -503,7 +517,7 @@ export class Catalog {
 
   /** Song ids sharing artist, genre, tags or era with `song`, best matches first. */
   async similarTo(song: SongRow, limit: number): Promise<string[]> {
-    const tags = this.sql.array(song.tags.length ? song.tags : [''], 'text')
+    const tags = this.sql.array(song.tags.length > 0 ? song.tags : [''], 'text')
     const rows: { id: string }[] = await this.sql`
       SELECT s.id FROM songs s WHERE s.id <> ${song.id} AND s.album_id <> ${song.album_id}
       ORDER BY

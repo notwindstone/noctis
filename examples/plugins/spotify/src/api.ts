@@ -52,6 +52,8 @@ export const KNOWN_OPERATIONS: Record<string, string> = {
  * State (kept with Plugin.storage)
  * ------------------------------------------------------------------ */
 
+// GraphQL operations return different, partially known payloads through this shared boundary.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Raw = Record<string, any>
 /** { token, expiresAt, anonymous } — the web player's access token. */
 export interface SpotifySession {
@@ -211,7 +213,8 @@ async function tokenPageUrl(): Promise<string> {
   const entry = (operations.value?.totps?.length ? operations.value.totps : BUNDLED_TOTPS)[0]
   let at = Date.now()
   try {
-    const serverTime = Number(((await http.request('https://open.spotify.com/api/server-time', { headers: { 'user-agent': DESKTOP_UA } })).data as Raw)?.serverTime)
+    const response = await http.request('https://open.spotify.com/api/server-time', { headers: { 'user-agent': DESKTOP_UA } })
+    const serverTime = Number((response.data as Raw)?.serverTime)
     if (serverTime) at = serverTime * 1000
   } catch {}
   const totp = await totpCode(entry, at)
@@ -237,12 +240,14 @@ export interface TotpEntry {
 /** Hashes seen in October 2026, used until (or if) discovery from the web player fails. */
 export const BUNDLED_TOTPS: TotpEntry[] = [
   { secret: ',7/*F("rLJ2oxaKL^f+E1xvP@N', version: 61 },
-  { secret: 'OmE{ZA.J^":0FG\\Uz?[@WW', version: 60 },
+  { secret: String.raw`OmE{ZA.J^":0FG\Uz?[@WW`, version: 60 },
   { secret: '{iOFn;4}<1PFYKPV?5{%u14]M>/V0hDH', version: 59 },
 ]
 
 /** Undo the bundle's XOR-obfuscation: each char code XORed with its index mod 33 + 9. */
 function deobfuscate(secret: string): string {
+  // The token algorithm XORs UTF-16 code units.
+  // oxlint-disable-next-line unicorn/prefer-code-point
   return [...secret].map((ch, i) => String.fromCharCode(ch.charCodeAt(0) ^ (i % 33) + 9)).join('')
 }
 
@@ -304,7 +309,7 @@ export async function mintToken(cookies: string): Promise<SpotifySession> {
   try {
     const when = await http.request('https://open.spotify.com/api/server-time', { headers })
     const serverTime = Number((when.data as Raw)?.serverTime)
-    if (serverTime && !isNaN(serverTime)) {
+    if (serverTime && !Number.isNaN(serverTime)) {
       const skew = Math.round(((at - serverTime * 1000) / 1000))
       log('info', `[auth] Server time ok (this device's clock is ${skew >= 0 ? `${skew}s ahead` : `${-skew}s behind`})`)
       at = serverTime * 1000
@@ -320,7 +325,7 @@ export async function mintToken(cookies: string): Promise<SpotifySession> {
     // for an unanswered one. Older versions are backups.
     const tries = index === 0 ? 4 : 1
     for (let attempt = 0; attempt < tries; attempt++) {
-      if (attempt) await sleep(4_000 * attempt)
+      if (attempt) await sleep(4000 * attempt)
       const totp = await totpCode(entry, at)
       const params = new URLSearchParams({ reason: 'init', productType: 'web-player', totp, totpServer: totp, totpVer: String(entry.version) })
       const response = await http.request(`https://open.spotify.com/api/token?${params}`, { headers })
@@ -433,7 +438,8 @@ export async function accessToken({ fresh = false } = {}): Promise<string> {
   capturing ??= captureSession().finally(() => {
     capturing = null
   })
-  return (await capturing).token
+  const result = await capturing
+  return result.token
 }
 
 /* ------------------------------------------------------------------ *
@@ -482,7 +488,8 @@ export async function clientToken({ fresh = false } = {}): Promise<string | null
       askingClientToken = null
     }
   })()
-  return (await askingClientToken)?.token ?? null
+  const result = await askingClientToken
+  return result?.token ?? null
 }
 
 /* ------------------------------------------------------------------ *
@@ -526,12 +533,12 @@ async function discoverOperations(): Promise<Operations | null> {
   const totps = [...main.matchAll(TOTP_SECRET)]
     .map(([, double, single, version]) => ({ secret: unescapeLiteral(double ?? single ?? ''), version: Number(version) }))
     .sort((a, b) => b.version - a.version)
-  const next = { hashes: found, appVersion, totps: totps.length ? totps : undefined, at: Date.now() }
+  const next = { hashes: found, appVersion, totps: totps.length > 0 ? totps : undefined, at: Date.now() }
   setOperations(next)
   log(
     'info',
     `Found ${Object.keys(found).length} Spotify operations` +
-      (totps.length ? `, TOTP versions ${totps.map((entry) => entry.version).join('/')}` : ', no OTP secrets'),
+      (totps.length > 0 ? `, TOTP versions ${totps.map((entry) => entry.version).join('/')}` : ', no OTP secrets'),
   )
   return next
 }

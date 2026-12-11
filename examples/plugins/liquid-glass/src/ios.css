@@ -19,6 +19,8 @@ html.lg-ios[data-theme='dark'] {
   --ios-switch-on: #30d158;
   --ios-red: #ff453a;
   --ios-chrome: rgb(22 22 24 / 0.72);
+  --ios-hud: rgb(32 32 36 / 0.62);
+  --ios-hud-rim: rgb(255 255 255 / 0.14);
 
   --md-sys-color-surface-container-lowest: #000000 !important;
   --md-sys-color-surface-container-low: #1c1c1e !important;
@@ -44,6 +46,8 @@ html.lg-ios[data-theme='light'] {
   --ios-switch-on: #34c759;
   --ios-red: #ff3b30;
   --ios-chrome: rgb(249 249 249 / 0.78);
+  --ios-hud: rgb(246 246 250 / 0.68);
+  --ios-hud-rim: rgb(255 255 255 / 0.6);
 
   --md-sys-color-surface-container-lowest: #ffffff !important;
   --md-sys-color-surface-container-low: #f2f2f7 !important;
@@ -106,6 +110,206 @@ html.lg-ios .screen-headline {
   padding: 8px 20px 12px;
 }
 
+/* Screens fade through each other instead of sliding over (the app's default): the glass and
+   the wallpaper are see-through, so two screens sliding would show together. */
+html.lg-ios {
+  --screen-motion: fade-through;
+}
+
+/* ---------------- Wallpaper ---------------- */
+
+.lg-wall {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background:
+    radial-gradient(55% 60% at 12% 8%, color-mix(in srgb, var(--ios-accent) 70%, transparent), transparent 70%),
+    radial-gradient(60% 65% at 92% 18%, rgb(88 86 214 / 0.75), transparent 72%),
+    radial-gradient(70% 70% at 70% 100%, rgb(0 150 170 / 0.6), transparent 72%),
+    var(--ios-wall-base);
+}
+
+.lg-wall-art {
+  position: absolute;
+  inset: -12%;
+  background-position: center;
+  background-size: cover;
+  filter: blur(70px) saturate(1.35);
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+.lg-wall-art.is-on {
+  opacity: 1;
+}
+
+/* Keeps text readable whatever the artwork is. */
+.lg-wall::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--ios-wall-dim);
+}
+
+html.lg-ios[data-theme='dark'] {
+  --ios-wall-base: #0a0a12;
+  --ios-wall-dim: rgb(0 0 0 / 0.56);
+}
+
+html.lg-ios[data-theme='light'] {
+  --ios-wall-base: #eef0f7;
+  --ios-wall-dim: rgb(255 255 255 / 0.62);
+}
+
+/* With a wallpaper, surfaces let it through: pages have no background of their own, and
+   cards are tints of it. The tinted pages and player write their own scheme inline, so
+   they're named too. */
+html.lg-ios.lg-has-wall,
+html.lg-ios.lg-has-wall body,
+html.lg-ios.lg-has-wall .app,
+html.lg-ios.lg-has-wall .screen-layer,
+html.lg-ios.lg-has-wall .screen-layer:has(.settings-group) {
+  background: transparent;
+}
+
+html.lg-ios.lg-has-wall[data-theme='dark'] {
+  background: #0a0a12;
+  --ios-cell: rgb(255 255 255 / 0.08);
+  --ios-cell-pressed: rgb(255 255 255 / 0.14);
+}
+
+html.lg-ios.lg-has-wall[data-theme='light'] {
+  background: #eef0f7;
+  --ios-cell: rgb(255 255 255 / 0.55);
+  --ios-cell-pressed: rgb(255 255 255 / 0.8);
+}
+
+html.lg-ios.lg-has-wall[data-theme='dark'],
+html.lg-ios.lg-has-wall[data-theme='dark'] [style*='--md-sys-color-surface'] {
+  --md-sys-color-surface-container-low: rgb(255 255 255 / 0.05) !important;
+  --md-sys-color-surface-container: rgb(255 255 255 / 0.08) !important;
+  --md-sys-color-surface-container-high: rgb(255 255 255 / 0.12) !important;
+  --md-sys-color-surface-container-highest: rgb(255 255 255 / 0.17) !important;
+}
+
+html.lg-ios.lg-has-wall[data-theme='light'],
+html.lg-ios.lg-has-wall[data-theme='light'] [style*='--md-sys-color-surface'] {
+  --md-sys-color-surface-container-low: rgb(255 255 255 / 0.4) !important;
+  --md-sys-color-surface-container: rgb(255 255 255 / 0.55) !important;
+  --md-sys-color-surface-container-high: rgb(255 255 255 / 0.7) !important;
+  --md-sys-color-surface-container-highest: rgb(255 255 255 / 0.85) !important;
+}
+
+/* The accent can land on any colour here, so what sits on a tint is plain label colour. */
+html.lg-ios.lg-has-wall {
+  --md-sys-color-on-primary-container: var(--ios-label) !important;
+  --md-sys-color-on-secondary-container: var(--ios-label) !important;
+  --md-sys-color-primary-container: var(--ios-fill) !important;
+}
+
+html.lg-ios.lg-has-wall .lg-tab.is-active {
+  color: var(--ios-label);
+}
+
+/* A clear pill: the artwork behind it is colourful enough, boosting it hid the icon. */
+html.lg-ios.lg-has-wall .liquid-glass.lg-tab-pill {
+  --lg-saturate: 100%;
+  --lg-brightness: 1;
+}
+
+html.lg-ios.lg-has-wall .lg-tab-pill > .liquid-glass-tint {
+  background: rgb(255 255 255 / 0.2);
+}
+
+html.lg-ios.lg-has-wall:not(.dark) .lg-tab-pill > .liquid-glass-tint {
+  background: rgb(255 255 255 / 0.65);
+}
+
+/* The screen kept under the current one for a back gesture would show through. */
+html.lg-ios.lg-has-wall .screen-layer.is-underlay:not(.is-gesture-below):not(.is-entering) {
+  visibility: hidden;
+}
+
+/* Screens sliding over each other need something solid to hide what's below. */
+html.lg-ios.lg-has-wall .screen-layer.is-gesture-top,
+html.lg-ios.lg-has-wall .screen-layer.is-gesture-below {
+  background: var(--ios-wall-base);
+}
+
+html.lg-ios.lg-has-wall .search-top {
+  background: transparent;
+}
+
+/* The full player sits straight on the wallpaper. It can't blur the page under it (the
+   player frame has will-change and contain, so there's no backdrop), so the page fades out. */
+html.lg-ios.lg-has-wall .player-backdrop-tint {
+  background: transparent;
+}
+
+html.lg-ios.lg-has-wall .screen-stack {
+  transition: opacity 0.25s ease;
+}
+
+html.lg-ios.lg-has-wall.lg-player-open .screen-stack {
+  opacity: 0;
+}
+
+/* "Behind Noctis": the desktop shows through the window (index.ts asks the window for it). */
+html.lg-ios.lg-has-wall.lg-see-through,
+html.lg-ios.lg-has-wall.lg-see-through body {
+  background: transparent;
+}
+
+html.lg-ios.lg-has-wall.lg-see-through .lg-wall {
+  display: none;
+}
+
+/* The Mac's Liquid Glass slider (--lg-glass-t, index.ts): 0 clear, 1 tinted. Panels and
+   cards follow it along with the glass, so the whole app reads as one material. */
+html.lg-ios.lg-system-glass[data-theme='dark'] {
+  --ios-hud: rgb(32 32 36 / calc(0.32 + 0.56 * var(--lg-glass-t)));
+  --ios-chrome: rgb(22 22 24 / calc(0.3 + 0.6 * var(--lg-glass-t)));
+  --ios-cell: rgb(255 255 255 / calc(0.04 + 0.1 * var(--lg-glass-t)));
+  /* A light scrim: a dark one makes the glass a black slab, whatever the slider says. */
+  --lg-glass-fill: rgb(255 255 255 / calc(0.05 + 0.13 * var(--lg-glass-t)));
+}
+
+html.lg-ios.lg-system-glass[data-theme='light'] {
+  --ios-hud: rgb(246 246 250 / calc(0.36 + 0.54 * var(--lg-glass-t)));
+  --ios-chrome: rgb(249 249 249 / calc(0.34 + 0.56 * var(--lg-glass-t)));
+  --ios-cell: rgb(255 255 255 / calc(0.3 + 0.5 * var(--lg-glass-t)));
+  --lg-glass-fill: rgb(250 250 252 / calc(0.1 + 0.65 * var(--lg-glass-t)));
+}
+
+html.lg-ios.lg-system-glass .liquid-glass:not(.lg-tab-pill) {
+  --lg-blur: calc(3px + 17px * var(--lg-glass-t));
+  --lg-brightness: 1;
+}
+
+html.lg-ios.lg-system-glass .liquid-glass:not(.lg-tab-pill) > .liquid-glass-tint {
+  background: var(--lg-glass-fill) !important;
+}
+
+/* The system's "Reduce transparency". index.ts drops the wallpaper; these are the rest. */
+@media (prefers-reduced-transparency: reduce) {
+  html.lg-ios[data-theme='dark'] {
+    --ios-hud: #2c2c2e;
+    --ios-chrome: #1c1c1e;
+  }
+
+  html.lg-ios[data-theme='light'] {
+    --ios-hud: #f2f2f7;
+    --ios-chrome: #f9f9f9;
+  }
+
+  html.lg-ios .liquid-glass-effect {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--ios-hud);
+  }
+}
+
 /* ---------------- Glass ---------------- */
 
 /* The library turns lensing off on touch screens; the Refraction setting turns it back on. */
@@ -124,6 +328,20 @@ html.lg-ios.lg-refract .lg-macro {
 html.lg-ios .liquid-glass::before,
 html.lg-ios .liquid-glass::after {
   mix-blend-mode: normal;
+}
+
+/* Glass doesn't react to a pointer, as on a Mac: no deeper shadow, no cursor glow. */
+@media (hover: hover) {
+  html.lg-ios .liquid-glass:not(.lg-tab-pill):hover {
+    box-shadow:
+      0 0 0 0.5px rgba(255, 255, 255, 0.06),
+      0 8px 24px -8px rgba(0, 0, 0, 0.4),
+      0 2px 6px -2px rgba(0, 0, 0, 0.3);
+  }
+
+  html.lg-ios .liquid-glass::after {
+    display: none;
+  }
 }
 
 /* The blur layer relies on its parent's rounded overflow clip, which Chromium doesn't
@@ -180,6 +398,7 @@ html.lg-ios .lg-mini-glass {
    glass element has no backdrop to blur. The overshooting curve gives iOS's bounce. */
 html.lg-ios .liquid-glass.lg-tab-pill {
   --pill-w: calc((100% - 8px) / var(--lg-tabs));
+  left: calc(4px + var(--lg-index) * var(--pill-w));
   --lg-radius: 27px;
   --lg-blur: 4px;
   --lg-brightness: 1.15;
@@ -256,19 +475,31 @@ html.lg-ios .lg-tab-label {
   letter-spacing: 0.1px;
 }
 
-html.lg-ios .lg-tabbar-search {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 62px;
-  height: 62px;
-  --lg-radius: 31px;
+/* Search floats at the top right of a tab's first screen, clear of its headline. */
+html.lg-ios .lg-search {
+  position: fixed;
+  top: calc(var(--safe-top) + 10px);
+  right: 16px;
+  z-index: 30;
+  width: 44px;
+  height: 44px;
+  --lg-radius: 22px;
   color: var(--ios-label);
+  corner-shape: round;
 }
 
-html.lg-ios .lg-tabbar-search > .liquid-glass-content {
-  display: grid;
-  place-items: center;
+html.lg-ios .lg-search > .liquid-glass-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+}
+
+html.lg-ios .lg-search-label {
+  display: none;
+  font-size: 15px;
+  font-weight: 400;
 }
 
 /* Glass under the mini player, matching the rectangle the player draws it in. */
@@ -281,6 +512,72 @@ html.lg-ios .lg-mini-glass {
   height: var(--mini-height);
   --lg-radius: 28px;
   pointer-events: none;
+}
+
+/* Desktops: no rail. The tabs float in a dock at the bottom left with the mini player beside
+   them (search stays at the top right, wider and labelled). The bar keeps the dock's width because the player measures it, as it would
+   the rail, to centre the mini player in what's left. */
+@media (min-width: 840px) {
+  html.lg-ios {
+    --nav-height: 0px;
+    --rail-width: 0px;
+    --lg-dock: 280px;
+  }
+
+  html.lg-ios .lg-tabbar {
+    top: auto;
+    right: auto;
+    left: 0;
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: flex-start;
+    width: var(--lg-dock);
+    height: 94px;
+    padding: 0 0 16px 16px;
+    border-right: 0;
+  }
+
+  /* Nothing playing: the dock has the bottom edge to itself. */
+  html.lg-ios .lg-tabbar.is-alone {
+    left: calc(50% - var(--lg-dock) / 2);
+  }
+
+  html.lg-ios .lg-tabbar-tabs {
+    flex: none;
+    width: 248px;
+  }
+
+  html.lg-ios .lg-search {
+    width: 200px;
+    color: var(--ios-secondary-label);
+  }
+
+  html.lg-ios .lg-search > .liquid-glass-content {
+    justify-content: flex-start;
+    padding: 0 14px;
+  }
+
+  html.lg-ios .lg-search-label {
+    display: inline;
+  }
+
+  /* The rectangle PlayerSheet.vue draws the desktop mini player in. */
+  html.lg-ios .lg-mini-glass {
+    --lg-mini-width: min(680px, calc(100vw - var(--lg-dock) - 32px));
+    right: auto;
+    bottom: 16px;
+    left: calc(var(--lg-dock) + (100vw - var(--lg-dock) - var(--lg-mini-width)) / 2);
+    width: var(--lg-mini-width);
+  }
+
+  html.lg-ios .snackbar {
+    bottom: 98px !important;
+    left: 16px;
+  }
+
+  html.lg-ios .screen {
+    padding-bottom: 110px;
+  }
 }
 
 /* ---------------- Player ---------------- */
@@ -381,6 +678,13 @@ html.lg-ios .home-top {
   box-shadow: 0 0.5px 0 var(--ios-separator);
 }
 
+html.lg-ios.lg-has-wall .home-top:not(.is-scrolled) {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
 html.lg-ios .top-bar .icon-button {
   color: var(--ios-accent);
 }
@@ -393,6 +697,73 @@ html.lg-ios .search-bar {
   background: var(--ios-fill);
   color: var(--ios-secondary-label);
   font-size: 17px;
+}
+
+/* The search screen's field is the bar it opens from, so nothing jumps between them. */
+html.lg-ios .search-top {
+  padding-top: calc(var(--safe-top) + 12px);
+}
+
+/* The field keeps the bar's exact place: the right margin is the account button's room. */
+html.lg-ios .search-field {
+  margin-right: 68px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--ios-fill);
+  color: var(--ios-label);
+  font-size: 17px;
+}
+
+html.lg-ios .search-field input {
+  font-size: 17px;
+}
+
+html.lg-ios .search-field input::placeholder {
+  color: var(--ios-secondary-label);
+}
+
+html.lg-ios .search-field .icon-button {
+  width: 36px;
+  height: 36px;
+  color: var(--ios-accent);
+}
+
+html.lg-ios .suggestion-main {
+  color: var(--ios-label);
+}
+
+/* Home and search share that bar, so going between them nothing slides. The search screen
+   arrives at once with its bar exactly over Home's, and only what's below it fades in. */
+html.lg-ios .screen-layer:has(.home-top):not(.is-gesture-top):not(.is-gesture-below),
+html.lg-ios .screen-layer:has(.search-screen):not(.is-gesture-top):not(.is-gesture-below) {
+  transform: none !important;
+}
+
+/* Between Home and search it's a swap, with no moment where the two show together: the
+   back arrow and the search icon sit in the same spot and would draw over each other. */
+html.lg-ios .screen-layer.is-current:not(.is-leaving):has(.search-screen),
+html.lg-ios .screen-layer.is-entering:has(.home-top):has(~ .screen-layer.is-leaving .search-screen) {
+  opacity: 1 !important;
+}
+
+html.lg-ios .screen-layer.is-leaving:has(.search-screen),
+html.lg-ios .screen-layer:has(.home-top):not(.is-current):not(.is-entering):not(.is-gesture-below):has(~ .screen-layer.is-current .search-screen) {
+  opacity: 0 !important;
+}
+
+/* Below the bar, whichever screen arrives fades in. */
+html.lg-ios .screen-layer.is-entering:has(.home-top):has(~ .screen-layer.is-leaving .search-screen) .screen > :not(.home-top) {
+  animation: lg-search-in 0.18s ease;
+}
+
+html.lg-ios .search-screen > :not(.search-top) {
+  animation: lg-search-in 0.18s ease;
+}
+
+@keyframes lg-search-in {
+  from {
+    opacity: 0;
+  }
 }
 
 html.lg-ios .avatar-button {
@@ -609,7 +980,21 @@ html.lg-ios .switch.is-on > span {
   background: #ffffff;
 }
 
-/* ---------------- Sheets, alerts, snackbars ---------------- */
+/* ---------------- Sheets, alerts, snackbars, menus ---------------- */
+
+/* Apple's HUD material: whatever floats over the app is one translucent panel, with a
+   hairline rim instead of an outline and a long soft shadow to lift it off the page. */
+html.lg-ios .sheet-panel,
+html.lg-ios .dialog,
+html.lg-ios .snackbar,
+html.lg-ios .context-menu {
+  background: var(--ios-hud);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  box-shadow:
+    inset 0 0 0 0.5px var(--ios-hud-rim),
+    0 24px 60px -16px rgb(0 0 0 / 0.55);
+}
 
 html.lg-ios .sheet-panel {
   right: 8px;
@@ -617,10 +1002,6 @@ html.lg-ios .sheet-panel {
   left: 8px;
   padding-bottom: 8px;
   border-radius: 34px;
-  background: var(--ios-chrome);
-  -webkit-backdrop-filter: blur(40px) saturate(180%);
-  backdrop-filter: blur(40px) saturate(180%);
-  box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 20px 40px -12px rgb(0 0 0 / 0.5);
   contain: none;
 }
 
@@ -644,13 +1025,41 @@ html.lg-ios .menu-item .m-icon {
   color: var(--ios-accent);
 }
 
+/* The menu at the pointer, as on a Mac: compact rows, the highlighted one in the accent. */
+html.lg-ios .context-menu {
+  padding: 6px;
+  border-radius: 14px;
+  color: var(--ios-label);
+}
+
+html.lg-ios .context-menu-divider {
+  margin: 5px 8px;
+}
+
+html.lg-ios .context-menu-item {
+  min-height: 30px;
+  padding: 0 10px 0 8px;
+  gap: 8px;
+  border-radius: 8px;
+  color: var(--ios-label);
+  font-size: 13px;
+}
+
+html.lg-ios .context-menu-item span {
+  color: inherit;
+}
+
+html.lg-ios .context-menu-item:hover:not(:disabled),
+html.lg-ios .context-menu-item:focus-visible:not(:disabled),
+html.lg-ios .context-menu-item:active:not(:disabled) {
+  background: var(--ios-accent);
+  color: #ffffff;
+}
+
 html.lg-ios .dialog {
   width: min(calc(100% - 64px), 300px);
   padding: 20px 0 0;
   border-radius: 26px;
-  background: var(--ios-chrome);
-  -webkit-backdrop-filter: blur(40px) saturate(180%);
-  backdrop-filter: blur(40px) saturate(180%);
   text-align: center;
 }
 
@@ -685,11 +1094,7 @@ html.lg-ios .dialog-actions > button + button {
 
 html.lg-ios .snackbar {
   border-radius: 22px;
-  background: var(--ios-chrome);
   color: var(--ios-label);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  backdrop-filter: blur(30px) saturate(180%);
-  box-shadow: 0 0 0 0.5px var(--ios-separator), 0 12px 32px -8px rgb(0 0 0 / 0.45);
 }
 
 html.lg-ios .snackbar .text-button {

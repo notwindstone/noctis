@@ -18,7 +18,7 @@ export async function artworkHue(url: string | undefined): Promise<number | null
     image.crossOrigin = 'anonymous'
     image.referrerPolicy = 'no-referrer'
     image.decoding = 'async'
-    image.onload = () => {
+    image.addEventListener('load', () => {
       try {
         const size = 24
         const canvas = document.createElement('canvas')
@@ -47,8 +47,8 @@ export async function artworkHue(url: string | undefined): Promise<number | null
       } catch {
         resolve(null)
       }
-    }
-    image.onerror = () => resolve(null)
+    })
+    image.addEventListener('error', () => resolve(null))
     image.src = thumbnailAt(url, 96) ?? url
   })
 

@@ -20,7 +20,9 @@ examples/plugins/<id>/
 - The **folder name is the plugin id** (and the archive name); `Plugin.storage` and logs are keyed by it.
 - `platforms`: `["*"]` by default; `["desktop"]`, `["android"]`… when it needs that app. The app refuses
   to install a plugin made for another platform.
-- Pack: `bun run pack-plugin examples/plugins/<id>` → `dist-plugins/<id>.noctis`. Typecheck: `bun run typecheck`.
+- Use `bun run pack-plugin examples/plugins/<id>` to write `dist-plugins/<id>.noctis`. The
+  [packer script](scripts/pack-plugin.mjs) uses the Noctis workspace dependencies. Run
+  `bun run typecheck` to check the plugin.
 
 ## Skeleton (attach / detach)
 

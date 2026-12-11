@@ -7,9 +7,8 @@ import { Noctis, type Album, type Artist, type ArtistRef, type Item, type Playli
  * The API serves permissive CORS, so in a browser plain requests also work (through
  * Noctis.libs.http, which uses native HTTP on a device anyway).
  *
- * Sign-in: OAuth Device Flow with the Android Music app's public client credentials —
- * the user opens oauth.yandex.ru/device, enters the code, and we poll for the token.
- * In a browser (CORS/WebView constraints) pasting a token is the fallback.
+ * Sign-in: OAuth Device Flow or the implicit OAuth flow with the Android Music app's
+ * public client credentials. In a browser, pasting a token remains the fallback.
  */
 
 export const SOURCE = 'yandex-music'
@@ -73,8 +72,13 @@ export async function refreshProfile() {
   if (!token.value) return null
   const status = await api<Raw>(`/account/status`)
   const account = status?.account ?? {}
-  if (!account.uid) throw new YandexError('Yandex Music did not recognise this token; sign in again', 401)
-  setMe({ uid: Number(account.uid), name: account.displayName ?? account.login ?? 'You', login: account.login ?? '', plus: Boolean(status.plus?.hasPlus) })
+  if (!account.uid) {
+    setSession(null)
+    setMe(null)
+    throw new YandexError('Yandex Music did not recognise this token; sign in again', 401)
+  }
+  const plus = Boolean(status.plus?.hasPlus)
+  setMe({ uid: Number(account.uid), name: account.displayName ?? account.login ?? 'You', login: account.login ?? '', plus })
   return me.value
 }
 
@@ -106,7 +110,10 @@ export async function api<T = Raw>(
     'x-yandex-music-client': CLIENT_HEADER,
     'user-agent': 'Yandex-Music-API',
     accept: 'application/json',
-    ...(init.headers ?? {}),
+    'accept-language': 'en',
+    // Tauri adds tauri://localhost when Origin is absent; Yandex's native API expects none.
+    origin: '',
+    ...init.headers,
   }
   if (token.value) headers.authorization = `OAuth ${token.value}`
   const response = await http.request(url.href, { method: init.method ?? 'GET', headers, body: init.body })
@@ -154,13 +161,17 @@ export interface DeviceCode {
 async function oauthPost(path: string, data: Record<string, string>) {
   return http.request(`${OAUTH}${path}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+    headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json', origin: '' },
     body: new URLSearchParams(data).toString(),
   })
 }
 
 export async function requestDeviceCode(): Promise<DeviceCode> {
-  const response = await oauthPost('/device/code', { client_id: OAUTH_CLIENT_ID, device_id: randomId(), device_name: deviceName.value })
+  const response = await oauthPost('/device/code', {
+    client_id: OAUTH_CLIENT_ID,
+    device_id: randomId(),
+    device_name: deviceName.value,
+  })
   const data = response.data as Raw
   if (response.status !== 200 || !data?.device_code || !data?.user_code) {
     throw new YandexError(data?.error_description || 'Yandex did not return a device code', response.status)
@@ -185,9 +196,9 @@ export async function pollDeviceToken(deviceCode: string): Promise<DevicePollRes
   })
   const data = response.data as Raw
   if (response.status === 200 && data?.access_token) return { status: 'ok', token: data.access_token }
-  const error = String(data?.error ?? '')
+  const error = String(data?.error ?? data?.error_code ?? '')
   if (error === 'authorization_pending' || error === 'slow_down') return { status: 'pending' }
-  return { status: 'failed', error: error || `HTTP ${response.status}` }
+  return { status: 'failed', error: String(data?.error_description ?? (error || `HTTP ${response.status}`)) }
 }
 
 /* ------------------------------------------------------------------ *
@@ -230,7 +241,7 @@ function trackCover(track: Raw): string | undefined {
 
 export const songIdOf = (track: Raw) => {
   const album = (track.albums ?? [])[0]
-  return `${SOURCE}:${track.id}${album?.id !== undefined ? `:${album.id}` : ''}`
+  return `${SOURCE}:${track.id}${album?.id === undefined ? '' : `:${album.id}`}`
 }
 
 export function toSong(track: Raw): Song {

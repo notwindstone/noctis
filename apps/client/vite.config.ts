@@ -66,10 +66,10 @@ function innertubeProxy(): Plugin {
             redirect: 'follow',
           })
           res.statusCode = upstream.status
-          upstream.headers.forEach((value, name) => {
-            if (['content-encoding', 'content-length', 'transfer-encoding', 'set-cookie'].includes(name)) return
+          for (const [name, value] of upstream.headers) {
+            if (['content-encoding', 'content-length', 'transfer-encoding', 'set-cookie'].includes(name)) continue
             res.setHeader(name, value)
-          })
+          }
           res.end(Buffer.from(await upstream.arrayBuffer()))
         } catch (error) {
           res.statusCode = 502

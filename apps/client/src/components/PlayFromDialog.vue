@@ -140,12 +140,13 @@ const songSections = computed<Section[]>(() => {
   ]
   const present = new Set(list.map((option) => option.target).filter(Boolean))
   for (const group of ['server', 'own'] as PlaybackGroup[]) {
-    const rows = list.filter((option) => groupOf(option) === group).map(optionRow)
+    const rows = list.filter((option) => groupOf(option) === group).map((option) => optionRow(option))
     for (const missing of playbackTargets().filter((item) => item.group === group && !present.has(item.id))) {
+      const availableDescription = pending.value > 0 ? 'Loading…' : 'Not available for this song'
       rows.push({
         value: `missing:${missing.id}`,
         label: missing.label,
-        description: !missing.available ? missing.description : pending.value > 0 ? 'Loading…' : 'Not available for this song',
+        description: missing.available ? availableDescription : missing.description,
         disabled: true,
       })
     }
@@ -177,11 +178,13 @@ const allSections = computed<Section[]>(() => {
       .filter((item) => item.group === group)
       .map((item): Row => {
         const option = list?.find((candidate) => candidate.target === item.id && candidate.available)
+        const unavailable = pending.value > 0 ? 'Loading…' : 'Not available for this song, so Automatic'
+        const detail = option ? `This song: ${option.description || option.label}` : unavailable
         return {
           value: item.id,
           label: item.label,
           description: item.description,
-          detail: !target || !list || !item.available ? undefined : option ? `This song: ${option.description || option.label}` : pending.value > 0 ? 'Loading…' : 'Not available for this song, so Automatic',
+          detail: target && list && item.available ? detail : undefined,
           disabled: !item.available,
         }
       })

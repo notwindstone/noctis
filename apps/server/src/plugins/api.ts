@@ -106,8 +106,8 @@ export class ServerPluginAPI extends PluginBase<ServerHookName> {
   /** Undo every registration: routes, providers, scanners, OpenSubsonic endpoints, permissions. */
   removeAll() {
     this.removeRoutes()
-    for (const id of [...this.providerIds]) this.removeProvider(id)
-    for (const id of [...this.scannerIds]) this.removeScanner(id)
+    for (const id of this.providerIds) this.removeProvider(id)
+    for (const id of this.scannerIds) this.removeScanner(id)
     this.subsonic.remove()
     this.registries.permissions.removeOwnedBy(this.id)
   }

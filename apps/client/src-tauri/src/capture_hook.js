@@ -7,6 +7,7 @@
   window.__noctisHook = 1
   const MATCH = __MATCH__
   const MARKER = __MARKER__
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- Keep helpers private to the script injected into a third-party page.
   const absolute = (url) => {
     try {
       return new URL(url, location.href).href

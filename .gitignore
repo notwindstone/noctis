@@ -19,7 +19,7 @@ apps/client/android/app/src/main/assets/capacitor.plugins.json
 apps/server/data/
 .env
 
-# Packed plugin archives (scripts/pack-plugin.mjs) and uploaded builds
+# Packed plugin archives and uploaded builds
 dist-plugins/
 builds/
 

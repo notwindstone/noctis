@@ -12,12 +12,12 @@ import { notify } from './snackbar'
 function base64ToBytes(base64: string): Uint8Array {
   const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.codePointAt(i)!
   return bytes
 }
 
 const isPluginFile = (file: File) => /\.(noctis|zip)$/i.test(file.name)
-const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes('Files')
+const hasFiles = (event: DragEvent) => [...event.dataTransfer?.types ?? []].includes('Files')
 
 /**
  * Dropping a .noctis plugin on the window installs it (desktop and browser; the Tauri window
@@ -33,8 +33,8 @@ function initDrop() {
   window.addEventListener('drop', (event) => {
     if (!hasFiles(event)) return
     event.preventDefault()
-    const files = Array.from(event.dataTransfer?.files ?? [])
-    const plugins = files.filter(isPluginFile)
+    const files = [...event.dataTransfer?.files ?? []]
+    const plugins = files.filter((file) => isPluginFile(file))
     if (plugins.length === 0) {
       if (files.length > 0) notify('Drop a .noctis plugin file to install it')
       return

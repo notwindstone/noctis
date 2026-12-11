@@ -18,8 +18,8 @@
  *   server) or server.js as it is.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
-import { LOGO_FILE, parseManifest, runsOnClient, runsOnServer, sha256Hex, writePluginArchive } from '../packages/plugin-core/src/index.ts'
+import path from 'node:path'
+import { LOGO_FILE, parseManifest, runsOnClient, runsOnServer, sha256Hex, writePluginArchive } from '../../../../packages/plugin-core/src/index.ts'
 
 
 const SHARED = {
@@ -58,26 +58,26 @@ async function buildServer(entry) {
 }
 
 async function half(dir, manifest, source, plain, build) {
-  if (existsSync(join(dir, 'src', source))) return build(join(dir, 'src', source))
-  if (existsSync(join(dir, plain))) return readFileSync(join(dir, plain), 'utf8')
+  if (existsSync(path.join(dir, 'src', source))) return build(path.join(dir, 'src', source))
+  if (existsSync(path.join(dir, plain))) return readFileSync(path.join(dir, plain), 'utf8')
   throw new Error(`A "${manifest.side}" plugin needs src/${source} or ${plain}`)
 }
 
 /** Pack one plugin folder into `<outDir>/<folder name>.noctis`. */
 export async function packPlugin(folder, outDir) {
-  const dir = resolve(folder)
-  const id = basename(dir)
+  const dir = path.resolve(folder)
+  const id = path.basename(dir)
   // The archive says which plugin it is, so renaming the file (file hosts do) doesn't make it another plugin.
-  const manifest = { ...parseManifest(JSON.parse(readFileSync(join(dir, 'metadata.json'), 'utf8'))), id }
+  const manifest = { ...parseManifest(JSON.parse(readFileSync(path.join(dir, 'metadata.json'), 'utf8'))), id }
   const client = runsOnClient(manifest) ? await half(dir, manifest, 'index.ts', 'index.js', buildClient) : undefined
   const server = runsOnServer(manifest) ? await half(dir, manifest, 'server.ts', 'server.js', buildServer) : undefined
   // A logo that is a file name travels in the archive; Noctis inlines it when it installs.
-  const logo = manifest.logo && LOGO_FILE.test(manifest.logo) ? join(dir, manifest.logo) : undefined
+  const logo = manifest.logo && LOGO_FILE.test(manifest.logo) ? path.join(dir, manifest.logo) : undefined
   if (logo && !existsSync(logo)) throw new Error(`metadata.json: logo "${manifest.logo}" isn't in the plugin folder`)
   const assets = logo ? { [manifest.logo]: new Uint8Array(readFileSync(logo)) } : undefined
   const archive = writePluginArchive({ manifest, client, server, assets })
   mkdirSync(outDir, { recursive: true })
-  const out = join(outDir, `${id}.noctis`)
+  const out = path.join(outDir, `${id}.noctis`)
   writeFileSync(out, archive)
   return { id, manifest, out, bytes: archive.length, sha256: client === undefined ? undefined : await sha256Hex(client) }
 }
@@ -100,21 +100,21 @@ export function indexEntry(packed) {
 /** Folders under `root` that hold a plugin. */
 export function pluginFolders(root) {
   return readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'metadata.json')))
-    .map((entry) => join(root, entry.name))
+    .filter((entry) => entry.isDirectory() && existsSync(path.join(root, entry.name, 'metadata.json')))
+    .map((entry) => path.join(root, entry.name))
 }
 
 export function writeIndex(outDir, name, entries) {
   mkdirSync(outDir, { recursive: true })
   const sorted = entries.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name))
-  writeFileSync(join(outDir, 'plugins.json'), JSON.stringify({ name, plugins: sorted }, null, 2))
+  writeFileSync(path.join(outDir, 'plugins.json'), JSON.stringify({ name, plugins: sorted }, null, 2))
 }
 
 if (import.meta.main) {
   const args = process.argv.slice(2)
   if (args[0] === '--all') {
-    const root = resolve(args[1] ?? 'examples/plugins')
-    const outDir = resolve(args[2] ?? 'dist-plugins')
+    const root = path.resolve(args[1] ?? 'examples/plugins')
+    const outDir = path.resolve(args[2] ?? 'dist-plugins')
     const entries = []
     for (const folder of pluginFolders(root)) {
       try {
@@ -122,15 +122,15 @@ if (import.meta.main) {
         entries.push(indexEntry(packed))
         console.log(`Packed ${packed.manifest.name} ${packed.manifest.version} (${packed.manifest.side}) → ${packed.out} (${packed.bytes} bytes)`)
       } catch (error) {
-        console.error(`${basename(folder)}: ${error.message}`)
+        console.error(`${path.basename(folder)}: ${error.message}`)
         process.exitCode = 1
       }
     }
     writeIndex(outDir, 'Noctis example plugins', entries)
-    console.log(`Wrote ${join(outDir, 'plugins.json')}`)
+    console.log(`Wrote ${path.join(outDir, 'plugins.json')}`)
   } else if (args[0]) {
     try {
-      const packed = await packPlugin(args[0], resolve(args[1] ?? 'dist-plugins'))
+      const packed = await packPlugin(args[0], path.resolve(args[1] ?? 'dist-plugins'))
       console.log(`Packed ${packed.manifest.name} ${packed.manifest.version} (${packed.manifest.side}) → ${packed.out} (${packed.bytes} bytes)`)
     } catch (error) {
       console.error(error.message)

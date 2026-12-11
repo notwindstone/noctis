@@ -1,11 +1,11 @@
-import { attachFile, choose, detachFile, load, setOffset, songKeyOf } from './engine'
+import { attachFile, choose, detachFile, load, refreshTranslations, setOffset, songKeyOf } from './engine'
 import { Noctis } from './host'
 import { settings, view } from './state'
 import { LyricsPane } from './view'
 import { kv } from './util'
 import { localKey } from './sources/local'
 
-const { Transition, defineComponent, h } = Noctis.packages.vue
+const { Transition, defineComponent, h, ref } = Noctis.packages.vue
 const { player, ui, snackbar } = Noctis.libs
 
 const icon = (name: string, size = 22, filled = false) => h(Noctis.C.MIcon, { name, size, filled })
@@ -28,11 +28,11 @@ function pickFile(accept: string): Promise<{ name: string; text: string } | null
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = accept
-    input.onchange = async () => {
+    input.addEventListener('change', async () => {
       const file = input.files?.[0]
       resolve(file ? { name: file.name, text: await file.text() } : null)
-    }
-    input.oncancel = () => resolve(null)
+    })
+    input.addEventListener('cancel', () => resolve(null))
     input.click()
   })
 }
@@ -47,7 +47,7 @@ function chooseSource() {
   }))
   const failed = Object.entries(view.failures)
   if (options.length === 0) {
-    snackbar.notify(failed.length ? `No source had lyrics. ${failed.map(([id, why]) => `${id}: ${why}`).join('; ')}` : 'No source had lyrics for this song')
+    snackbar.notify(failed.length > 0 ? `No source had lyrics. ${failed.map(([id, why]) => `${id}: ${why}`).join('; ')}` : 'No source had lyrics for this song')
     return
   }
   ui.showChoice({
@@ -73,22 +73,26 @@ export function openMenu() {
       { value: 'file', label: 'Use a lyrics file…', description: '.lrc, .ttml (word by word), .srt or .txt' },
       { value: 'remove', label: 'Stop using my file' },
       { value: 'refresh', label: 'Search again' },
+      { value: 'refresh-translations', label: 'Refresh translations', description: 'Forget the saved translation for this song and fetch it again' },
       { value: 'cover', label: view.showCover ? 'Show lyrics in place of the cover' : 'Show the cover for this song' },
       { value: 'settings', label: 'Lyrics settings' },
     ],
     onSelect: async (value: string) => {
       switch (value) {
-        case 'source':
+        case 'source': {
           chooseSource()
           break
+        }
         case 'earlier':
-        case 'later':
+        case 'later': {
           setOffset(view.offset + (value === 'later' ? 250 : -250))
           setTimeout(openMenu, 0)
           break
-        case 'reset':
+        }
+        case 'reset': {
           setOffset(0)
           break
+        }
         case 'file': {
           const file = await pickFile('.lrc,.ttml,.xml,.srt,.txt,text/plain')
           if (!file) return
@@ -100,21 +104,29 @@ export function openMenu() {
           }
           break
         }
-        case 'remove':
+        case 'remove': {
           if (await kv.get(localKey(songKeyOf(song)))) await detachFile(song)
           else snackbar.notify('No file is attached to this song')
           break
-        case 'refresh':
+        }
+        case 'refresh': {
           void load(song, true)
           break
-        case 'cover':
+        }
+        case 'refresh-translations': {
+          void refreshTranslations()
+          break
+        }
+        case 'cover': {
           view.showCover = !view.showCover
           break
-        case 'settings':
+        }
+        case 'settings': {
           closeFullscreen()
           ui.closePlayer()
           void Noctis.libs.navigation.navigate({ name: 'settings-page', page: 'lyrics' })
           break
+        }
       }
     },
   })
@@ -148,29 +160,35 @@ function statusLine(): string {
 export const Overlay = defineComponent({
   name: 'LyricsOverlay',
   setup() {
+    const controlsVisible = ref(true)
+    let controlsTimer: ReturnType<typeof setTimeout> | undefined
+    const wakeControls = () => {
+      controlsVisible.value = true
+      clearTimeout(controlsTimer)
+      controlsTimer = setTimeout(() => (controlsVisible.value = false), 3000)
+    }
     return () =>
       h(Transition, { name: 'lyr-fade' }, () => {
         const song = player.currentSong.value
         if (!view.fullscreen || !song) return null
         const status = statusLine()
         const lyrics = view.lyrics
-        return h('div', { class: 'lyr-overlay', role: 'dialog', 'aria-label': 'Lyrics' }, [
+        return h('div', { class: ['lyr-overlay', controlsVisible.value ? '' : 'lyr-controls-hidden'], role: 'dialog', 'aria-label': 'Lyrics', onPointermove: wakeControls }, [
           h(LyricsPane, { mode: 'full' }),
           h('div', { class: 'lyr-top' }, [
             button('collapse', 'Close lyrics', closeFullscreen),
-            h('div', { class: 'lyr-titles' }, [h('strong', song.title), h('span', song.artists.map((artist) => artist.name).join(', '))]),
+            h('div', { class: 'lyr-top-spacer' }),
             lyrics && !lyrics.instrumental ? chip('translate', 'Translate', settings.translate, () => (settings.translate = !settings.translate), view.translation === 'error') : null,
             lyrics && !lyrics.instrumental ? chip('language', 'Romanize', settings.romanize, () => (settings.romanize = !settings.romanize), view.romanization === 'error') : null,
-            button('more', 'Lyrics options', openMenu),
+            lyrics && settings.translate ? button('refresh', 'Refresh translations', () => void refreshTranslations()) : null,
           ]),
           status ? h('div', { class: 'lyr-status', style: { whiteSpace: 'pre-line' } }, status) : null,
           h('div', { class: 'lyr-bottom' }, [
-            h(Noctis.C.SeekBar, { position: player.position.value, duration: player.duration.value, onSeek: (seconds: number) => player.seek(seconds) }),
-            h('div', { class: 'lyr-controls' }, [
-              button('previous', 'Previous', () => player.previous(), { size: 30, filled: true }),
-              button(player.isPlaying.value ? 'pause' : 'play', player.isPlaying.value ? 'Pause' : 'Play', () => void player.togglePlay(), { size: 34, filled: true, class: 'lyr-play' }),
-              button('next', 'Next', () => player.next(), { size: 30, filled: true }),
+            h('div', { class: 'lyr-track-meta' }, [
+              h('div', { class: 'lyr-track-titles' }, [h('strong', song.title), h('span', song.artists.map((artist) => artist.name).join(', '))]),
+              button('more', 'Lyrics options', openMenu),
             ]),
+            h(Noctis.C.SeekBar, { position: player.position.value, duration: player.duration.value, onSeek: (seconds: number) => player.seek(seconds) }),
           ]),
         ])
       })
@@ -197,7 +215,7 @@ export const PlayerArt = defineComponent({
         if (!found && !view.showCover && !settings.coverFallback && view.status !== 'loading') return h('div', { class: 'lyr-cover-wrap' }, [h(LyricsPane, { mode: 'inline' })])
         return h('div', { class: 'lyr-cover-wrap' }, [
           thumb(),
-          found ? corner([button('lyrics', 'Show lyrics', () => (view.showCover = false))]) : view.status === 'loading' ? corner([h('div', { class: 'lyr-spinner', style: { margin: '8px' } })]) : null,
+          found ? corner([button('lyrics', 'Show lyrics', () => (view.showCover = false))]) : (view.status === 'loading' ? corner([h('div', { class: 'lyr-spinner', style: { margin: '8px' } })]) : null),
         ])
       }
 

@@ -45,10 +45,12 @@ const normalize = (state: string): NotificationPermission => (state === 'granted
 
 const androidBackend: Backend = {
   async permission() {
-    return normalize((await Noctis.checkNotificationPermission()).state)
+    const { state } = await Noctis.checkNotificationPermission()
+    return normalize(state)
   },
   async requestPermission() {
-    return normalize((await Noctis.requestNotificationPermission()).state)
+    const { state } = await Noctis.requestNotificationPermission()
+    return normalize(state)
   },
   async show({ id, title, body, progress, ongoing, quiet, actions }) {
     await Noctis.showNotification({
@@ -82,11 +84,11 @@ const webBackend: Backend = {
     // No progress bars on the web: put the figure in the text.
     const text = [body, typeof progress === 'number' ? `${Math.round(progress * 100)}%` : undefined].filter(Boolean).join(' • ')
     const notification = new Notification(title, { body: text || undefined, tag: id, silent: quiet })
-    notification.onclick = () => {
+    notification.addEventListener('click', () => {
       window.focus()
       handlers.get(id)?.('click')
       notification.close()
-    }
+    })
     webNotifications.set(id, notification)
   },
   async close(id) {
@@ -117,7 +119,7 @@ const desktopBackend: Backend = {
   },
 }
 
-const backend: Backend = hasNoctisPlugin ? androidBackend : isDesktop ? desktopBackend : webBackend
+const backend: Backend = hasNoctisPlugin ? androidBackend : (isDesktop ? desktopBackend : webBackend)
 
 const handlers = new Map<string, (action: string) => void>()
 /** What the caller last asked for; what's on screen is derived from it and the app's visibility. */

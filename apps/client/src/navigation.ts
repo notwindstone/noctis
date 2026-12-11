@@ -133,14 +133,18 @@ export function navigate(route: Route) {
 
 export function openItem(item: Item) {
   switch (item.type) {
-    case 'album':
+    case 'album': {
       return navigate({ name: 'album', id: item.id, source: item.source })
-    case 'artist':
+    }
+    case 'artist': {
       return navigate({ name: 'artist', id: item.id, source: item.source })
-    case 'playlist':
+    }
+    case 'playlist': {
       return navigate({ name: 'playlist', id: item.id, source: item.source })
-    default:
-      return undefined
+    }
+    default: {
+      return
+    }
   }
 }
 

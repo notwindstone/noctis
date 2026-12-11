@@ -25,7 +25,7 @@ type Scope = { Plugin: any; Noctis: any }
 const API = 'https://musicbrainz.org/ws/2'
 const COVERS = 'https://coverartarchive.org'
 const PROVIDER = 'musicbrainz'
-const WEEK = 7 * 24 * 3600_000
+const WEEK = 7 * 24 * 3_600_000
 
 interface ArtistCredit {
   name: string
@@ -113,11 +113,13 @@ function searchQuery(text: string): string {
 }
 
 /** Studio albums first, then singles and EPs, then compilations and live; earliest first. */
+const releaseKindPenalty = new Map([['Album', 0], ['EP', 5], ['Single', 8]])
+
 function releaseRank(release: Release): number {
   const group = release['release-group']
   const secondary = group?.['secondary-types']?.length ?? 0
   const primary = group?.['primary-type']
-  return (release.status === 'Official' ? 0 : 100) + (secondary > 0 ? 20 : 0) + (primary === 'Album' ? 0 : primary === 'EP' ? 5 : primary === 'Single' ? 8 : 12)
+  return (release.status === 'Official' ? 0 : 100) + (secondary > 0 ? 20 : 0) + (releaseKindPenalty.get(primary ?? '') ?? 12)
 }
 
 function bestRelease(recording: Recording): Release | undefined {
@@ -129,10 +131,11 @@ function bestRelease(recording: Recording): Release | undefined {
  * live or compilation one, released first, and on more releases (re-releases of the
  * album version) rather than fewer.
  */
+const rank = (release: Release | undefined) => (release ? releaseRank(release) : 1000)
+
 function compareRecordings(a: Recording, b: Recording): number {
   const releaseA = bestRelease(a)
   const releaseB = bestRelease(b)
-  const rank = (release: Release | undefined) => (release ? releaseRank(release) : 1000)
   const earliest = (recording: Recording) => recording['first-release-date'] || (recording.releases ?? []).map((release) => release.date ?? '9999').sort()[0] || '9999'
   return rank(releaseA) - rank(releaseB) || earliest(a).slice(0, 4).localeCompare(earliest(b).slice(0, 4)) || (b.releases?.length ?? 0) - (a.releases?.length ?? 0)
 }
@@ -190,6 +193,7 @@ export default async function musicbrainz({ Plugin, Noctis }: Scope) {
       .filter((name, index, all) => all.indexOf(name) === index)
       .slice(0, 8)
     const position = track?.position ?? release?.media?.[0]?.track?.[0]?.position ?? Number(release?.media?.[0]?.track?.[0]?.number)
+    const durationMs = recording.length
     await catalog.upsertSong({
       title: recording.title,
       artist,
@@ -198,8 +202,8 @@ export default async function musicbrainz({ Plugin, Noctis }: Scope) {
       track: Number.isFinite(position) ? position : undefined,
       disc: track?.disc ?? release?.media?.[0]?.position,
       year: yearOf(release?.date) ?? yearOf(recording['first-release-date']),
-      duration: recording.length ? recording.length / 1000 : undefined,
-      cover: group ? `${PROVIDER}:release-group/${group.id}` : release ? `${PROVIDER}:release/${release.id}` : undefined,
+      duration: durationMs ? durationMs / 1000 : undefined,
+      cover: group ? `${PROVIDER}:release-group/${group.id}` : (release ? `${PROVIDER}:release/${release.id}` : undefined),
       tags,
       source: { provider: PROVIDER, externalId: recording.id },
     })
@@ -214,9 +218,11 @@ export default async function musicbrainz({ Plugin, Noctis }: Scope) {
     // official releases first, and at everything only if that finds little.
     const searched = wordsOf(text)
     const close = (list: Recording[]) => list.filter((item) => distance(searched, item) !== null)
-    let recordings = close((await mb<{ recordings?: Recording[] }>('recording', { query: `(${query}) AND ${OFFICIAL}`, limit: '50' })).recordings ?? [])
+    const result = await mb<{ recordings?: Recording[] }>('recording', { query: `(${query}) AND ${OFFICIAL}`, limit: '50' })
+    let recordings = close(result.recordings ?? [])
     if (new Set(recordings.map((item) => normalize(item.title))).size < 5) {
-      recordings = [...recordings, ...close((await mb<{ recordings?: Recording[] }>('recording', { query, limit: '50' })).recordings ?? [])]
+      const result2 = await mb<{ recordings?: Recording[] }>('recording', { query, limit: '50' })
+      recordings = [...recordings, ...close(result2.recordings ?? [])]
     }
     // No song matches exactly: the search may be an artist's name ("aphex twin"). Then
     // their songs are what's wanted, not songs that happen to be called that.
@@ -247,10 +253,12 @@ export default async function musicbrainz({ Plugin, Noctis }: Scope) {
   /** If `text` is an artist's name, their officially released songs (as many as one request brings). */
   async function artistSongs(text: string): Promise<Recording[]> {
     const phrase = wordsOf(text).join(' ')
-    const artists = (await mb<{ artists?: { id: string; name: string; score?: number }[] }>('artist', { query: `artist:"${phrase}"`, limit: '3' })).artists ?? []
+    const result = await mb<{ artists?: { id: string; name: string; score?: number }[] }>('artist', { query: `artist:"${phrase}"`, limit: '3' })
+    const artists = result.artists ?? []
     const artist = artists.find((item) => wordsOf(item.name).join(' ') === phrase)
     if (!artist) return []
-    return (await mb<{ recordings?: Recording[] }>('recording', { query: `arid:${artist.id} AND ${OFFICIAL}`, limit: '50' })).recordings ?? []
+    const result2 = await mb<{ recordings?: Recording[] }>('recording', { query: `arid:${artist.id} AND ${OFFICIAL}`, limit: '50' })
+    return result2.recordings ?? []
   }
 
   async function importRelease(id: string): Promise<number> {

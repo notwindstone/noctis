@@ -47,8 +47,8 @@ async function loadRemote() {
     remoteLiked.value = page?.songs ?? null
     if (!page) return
     remoteHasMore.value = page.hasMore
-  } catch (cause) {
-    error.value = describeError(cause)
+  } catch (error_) {
+    error.value = describeError(error_)
   } finally {
     loading.value = false
   }
@@ -82,31 +82,39 @@ const songs = computed<Song[]>(() => {
       const remoteIds = new Set(remoteLiked.value.map((song) => song.id))
       return [...likedSongs.value.filter((song) => !remoteIds.has(song.id)), ...remoteLiked.value]
     }
-    case 'downloads':
+    case 'downloads': {
       return downloads.value.map((entry) => entry.song)
-    case 'cached':
+    }
+    case 'cached': {
       return cached.value.map((entry) => entry.song)
-    case 'history':
+    }
+    case 'history': {
       return history.value.map((entry) => entry.song)
-    case 'local':
+    }
+    case 'local': {
       return [...localTracks.value]
         .sort((a, b) => a.artist.localeCompare(b.artist) || a.album.localeCompare(b.album) || (a.disc ?? 1) - (b.disc ?? 1) || (a.track ?? 999) - (b.track ?? 999) || a.title.localeCompare(b.title))
-        .map(toSong)
+        .map((track) => toSong(track))
+    }
   }
   return []
 })
 
 const subtitle = computed(() => {
   switch (id.value) {
-    case 'liked':
+    case 'liked': {
       return syncsLikes.value ? `Synced with ${serviceName.value}` : 'On this device'
-    case 'downloads':
+    }
+    case 'downloads': {
       return `${formatBytes(usage.value.download)} on this device`
-    case 'cached':
+    }
+    case 'cached': {
       return `${formatBytes(usage.value.cache)} • cleared automatically when full`
+    }
     case 'history':
-    case 'local':
+    case 'local': {
       return 'On this device'
+    }
   }
   return ''
 })

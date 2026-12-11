@@ -133,7 +133,7 @@ export function defineServerSettings() {
           icon: 'sync',
           title: 'Status',
           get value() {
-            const name = handshake.value ? ` • ${handshake.value.server.name} ${handshake.value.server.version}` : serverKind.value === 'opensubsonic' ? ` • ${otherServerName.value} (OpenSubsonic)` : ''
+            const name = handshake.value ? ` • ${handshake.value.server.name} ${handshake.value.server.version}` : (serverKind.value === 'opensubsonic' ? ` • ${otherServerName.value} (OpenSubsonic)` : '')
             return serverStatus.value === 'error' ? `${STATUS.error}: ${serverError.value}` : `${STATUS[serverStatus.value]}${name}`
           },
           get hidden() {

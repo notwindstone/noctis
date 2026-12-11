@@ -17,7 +17,7 @@ interface Candidate {
   duration: number
 }
 
-const decode = (base64: string) => new TextDecoder().decode(Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)))
+const decode = (base64: string) => new TextDecoder().decode(Uint8Array.from(atob(base64), (char) => char.codePointAt(0)!))
 
 /** KuGou: a big Chinese catalogue with line-synced lyrics, no account. */
 export const kugou: LyricsSource = {

@@ -33,7 +33,9 @@ import {
   type Raw,
 } from './api'
 import { showCodeDialog } from './code-dialog'
-import { initStreamPrefs, preferLossless, checkReport, qualityCheck, resolveStream, streamReport } from './stream'
+import { initStreamPrefs, preferLossless, resolveStream } from './stream'
+
+const YANDEX_OAUTH_URL = 'https://oauth.yandex.ru/authorize?response_type=token&client_id=23cabbbdc6cd418abb4b39c32c41195d'
 
 /**
  * Yandex Music for Noctis: a service (home, search, artists, albums, playlists,
@@ -54,7 +56,7 @@ const { computed } = Noctis.packages.vue
 const { notify } = Noctis.libs.snackbar
 const { confirm, showTextDialog } = Noctis.libs.ui
 
-const signedIn = computed(() => Boolean(token.value))
+const signedIn = computed(() => Boolean(token.value && me.value))
 
 const section = (id: string, title: string, items: (Item | null)[], layout: Section['layout'] = 'carousel', strapline?: string): Section[] => {
   const list = items.filter((item): item is Item => item !== null)
@@ -123,7 +125,7 @@ const PER_PAGE = 20
 let lastSearch: { query: string; type: string; page: number; hasMore: boolean } | null = null
 
 function groupItems(group: Raw | null | undefined): Item[] {
-  return ((group?.results ?? []) as Raw[]).map(toItem).filter((item): item is Item => item !== null)
+  return ((group?.results ?? []) as Raw[]).map((entry) => toItem(entry)).filter((item): item is Item => item !== null)
 }
 
 async function searchQuery({ query, type }: { query: string; type: string }): Promise<SearchResult> {
@@ -189,7 +191,7 @@ async function getAlbumPage({ id }: { id: string }): Promise<CollectionPage> {
     thumbnail: coverUrl(album.cover?.uri ?? album.ogImage),
     artists,
     year: album.year !== undefined && album.year !== null ? String(album.year) : undefined,
-    songs: tracks.map(toSong),
+    songs: tracks.map((track: Raw) => toSong(track)),
     hasMore: false,
     sections: [],
   }
@@ -213,7 +215,7 @@ async function getPlaylistPage({ id }: { id: string }): Promise<CollectionPage> 
     description: playlist.description || undefined,
     thumbnail: coverUrl(playlist.cover?.uri ?? playlist.ogImage),
     artists: [],
-    songs: tracks.map(toSong),
+    songs: tracks.map((track: Raw) => toSong(track)),
     hasMore: false,
     sections: [],
   }
@@ -237,11 +239,11 @@ async function getArtistPage({ id }: { id: string }): Promise<ArtistPage> {
     shuffle: { playlistId: `artist-shuffle:${artistRawId}` },
     radio: { playlistId: `artist-radio:${artistRawId}` },
     sections: [
-      ...section('popular', 'Popular', (brief.popular_tracks ?? []).map(toSong), 'list'),
-      ...section('albums', 'Albums', (brief.albums ?? []).map(toAlbum)),
-      ...section('latest', 'Latest releases', (brief.last_releases ?? []).map(toAlbum)),
-      ...section('also-albums', 'Compilations', (brief.also_albums ?? []).map(toAlbum)),
-      ...section('similar', 'Fans also like', (brief.similar_artists ?? []).map(toArtist)),
+      ...section('popular', 'Popular', (brief.popular_tracks ?? []).map((track: Raw) => toSong(track)), 'list'),
+      ...section('albums', 'Albums', (brief.albums ?? []).map((album: Raw) => toAlbum(album))),
+      ...section('latest', 'Latest releases', (brief.last_releases ?? []).map((album: Raw) => toAlbum(album))),
+      ...section('also-albums', 'Compilations', (brief.also_albums ?? []).map((album: Raw) => toAlbum(album))),
+      ...section('similar', 'Fans also like', (brief.similar_artists ?? []).map((artist: Raw) => toArtist(artist))),
     ],
   }
 }
@@ -270,7 +272,15 @@ async function rotorTracks(station: string, queue?: string): Promise<QueuePage &
   const songs = (page.sequence ?? [])
     .map((entry: Raw) => (entry?.track ? toSong(entry.track) : null))
     .filter((song: Song | null): song is Song => song !== null)
-  const last = (page.sequence ?? []).filter((entry: Raw) => entry?.track).pop()
+  const sequence: Raw[] = page.sequence ?? []
+  let last: Raw | undefined
+  for (let index = sequence.length - 1; index >= 0; index--) {
+    const entry = sequence[index]
+    if (entry?.track) {
+      last = entry
+      break
+    }
+  }
   const state: RadioState | undefined = page.batchId
     ? { station, batchId: String(page.batchId), lastTrackId: last ? String(last.track.id) : '' }
     : undefined
@@ -292,7 +302,9 @@ function shuffle<T>(list: T[]): T[] {
   const copy = [...list]
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
-    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+    const swap = copy[i]
+    copy[i] = copy[j]
+    copy[j] = swap
   }
   return copy
 }
@@ -302,7 +314,7 @@ const queue = {
     const value = String(playlistId ?? '')
     if (value.startsWith('artist-shuffle:')) {
       const page = await api<Raw>(`/artists/${value.slice('artist-shuffle:'.length)}/tracks`, { page: 0, 'page-size': 50 })
-      return { songs: shuffle((page.tracks ?? []).map(toSong)) }
+      return { songs: shuffle((page.tracks ?? []).map((track: Raw) => toSong(track))) }
     }
     if (value.startsWith('artist-radio:')) {
       const page = await rotorTracks(`artist:${value.slice('artist-radio:'.length)}`)
@@ -342,7 +354,7 @@ const library = {
     const page = await api<Raw>(`/users/${uid}/likes/tracks`)
     const lib = page?.library ?? page ?? {}
     const tracks = await fullTracks(asShorts(lib.tracks ?? lib.ids ?? []))
-    return { songs: tracks.map(toSong), hasMore: false }
+    return { songs: tracks.map((track) => toSong(track)), hasMore: false }
   },
   async likedMore() {
     return { songs: [], hasMore: false }
@@ -361,7 +373,7 @@ const library = {
     const list = await api<Raw[]>(`/users/${uid}/playlists/list`)
     return (list ?? [])
       .filter((playlist: Raw) => playlist?.kind !== 3) // kind 3 is the "liked tracks" pseudo-playlist
-      .map(toPlaylist)
+      .map((playlist) => toPlaylist(playlist))
   },
   async artists() {
     if (!me.value) await refreshProfile()
@@ -369,7 +381,7 @@ const library = {
     if (!uid) return []
     const likes = await api<Raw[]>(`/users/${uid}/likes/artists`)
     const artists = (likes ?? []).map((entry: Raw) => entry?.artist ?? entry).filter((artist: Raw) => artist?.id !== undefined && artist.name)
-    return artists.map(toArtist)
+    return artists.map((artist) => toArtist(artist))
   },
 }
 
@@ -416,7 +428,7 @@ async function deviceSignIn() {
   while (!cancelled && Date.now() < deadline) {
     await new Promise((resolve) => window.setTimeout(resolve, interval))
     if (cancelled) return
-    const result = await pollDeviceToken(code.deviceCode).catch(() => ({ status: 'pending' as const }))
+    const result = await pollDeviceToken(code.deviceCode)
     if (result.status === 'pending') continue
     dialog.close()
     if (result.status === 'failed') {
@@ -427,6 +439,8 @@ async function deviceSignIn() {
     try {
       await afterSignIn()
     } catch (error) {
+      setSession(null)
+      setMe(null)
       notify((error as Error).message)
     }
     return
@@ -434,6 +448,31 @@ async function deviceSignIn() {
   if (!cancelled) {
     dialog.close()
     notify('The sign-in code expired. Get another in Settings → Accounts.')
+  }
+}
+
+async function oauthTokenSignIn() {
+  try {
+    const redirect = 'https://music.yandex.ru/'
+    const result = await Noctis.libs.auth.openAuthWindow({ url: YANDEX_OAUTH_URL, redirect, title: 'Sign in to Yandex Music' })
+    const url = new URL(result)
+    const hash = url.hash || (url.search.includes('access_token=') ? `#${url.search.slice(1)}` : '')
+    const params = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash)
+    const value = params.get('access_token')?.trim()
+    if (!value) {
+      const error = params.get('error_description') || params.get('error')
+      throw new Error(error ? `Yandex refused the sign-in: ${error}` : 'Yandex did not return an access token')
+    }
+    setSession(value)
+    try {
+      await afterSignIn()
+    } catch (error) {
+      setSession(null)
+      setMe(null)
+      notify((error as Error).message)
+    }
+  } catch (error) {
+    notify((error as Error).message)
   }
 }
 
@@ -507,7 +546,7 @@ const service: ServiceDefinition = {
         const [uid, kind] = raw.replace(/^playlist:/, '').split(':')
         return uid && kind ? `https://music.yandex.ru/users/${uid}/playlists/${kind}` : undefined
       }
-      return undefined
+      return
     },
   },
   thumbnails: {
@@ -535,7 +574,14 @@ const service: ServiceDefinition = {
         description: 'Approve a short code on yandex.ru, no password needed',
         run: deviceSignIn,
       },
-      { id: 'token', icon: 'cookie', label: 'Sign in with a token', description: 'Paste the OAuth token of your Yandex account', run: pasteToken },
+      {
+        id: 'oauth-token',
+        icon: 'open_in_new',
+        label: 'Get token from Yandex',
+        description: 'Sign in on Yandex and return the Music access token',
+        run: oauthTokenSignIn,
+      },
+      { id: 'token', icon: 'cookie', label: 'Sign in with a token', description: 'Paste an OAuth token from yandex-music-token', run: pasteToken },
     ],
     signOut,
   },
@@ -578,37 +624,9 @@ function defineSettings(Plugin: PluginScope['Plugin']) {
         title: 'Yandex Plus',
         get value() {
           if (!signedIn.value) return 'Sign in to check'
-          return me.value?.plus === undefined ? 'Checking…' : me.value.plus ? 'Active: FLAC and 320 kbps available' : 'Not active on this account: MP3 192 kbps only'
+          return me.value?.plus === undefined ? 'Checking…' : (me.value.plus ? 'Active: FLAC and 320 kbps available' : 'Not active on this account: MP3 192 kbps only')
         },
         onClick: () => void settled(refreshProfile()),
-      },
-      {
-        id: 'quality-check',
-        icon: 'sync',
-        title: 'Run quality check',
-        get description() {
-          return checkReport.value || 'Asks Yandex what it grants this account, shows the answer here and tries to copy it'
-        },
-        onClick: async () => {
-          notify('Checking…')
-          const report = await qualityCheck()
-          checkReport.value = report.replace(/\n/g, '  •  ')
-          try {
-            await navigator.clipboard.writeText(report)
-            notify('Quality report copied')
-          } catch {
-            notify('Could not copy the report')
-          }
-        },
-      },
-      {
-        id: 'last-stream',
-        icon: 'info',
-        title: 'Last stream',
-        description: 'What the most recent song played as, and why not better if it failed',
-        get value() {
-          return streamReport.value
-        },
       },
       {
         id: 'lossless',

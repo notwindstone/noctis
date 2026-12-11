@@ -74,7 +74,7 @@ async function loadHome(): Promise<HomeResult> {
     ...section('recent', 'Recently played', (recent?.collection ?? []).map((entry) => toItem(entry.track)), 'quick-picks'),
   ]
   for (const selection of selections.collection ?? []) {
-    sections.push(...section(selection.urn ?? selection.id, selection.title, (selection.items?.collection ?? []).map(toItem), 'carousel', selection.description || undefined))
+    sections.push(...section(selection.urn ?? selection.id, selection.title, (selection.items?.collection ?? []).map((entry: Raw) => toItem(entry)), 'carousel', selection.description || undefined))
   }
   return { sections, filters: [], selectedFilter: null, hasMore: false }
 }
@@ -151,7 +151,7 @@ async function getCollection({ id }: { id: string }): Promise<CollectionPage> {
     thumbnail: collection.thumbnail,
     artists: user ? [{ id: `${SOURCE}:user:${user.id}`, name: user.username }] : [],
     year: collection.type === 'album' ? collection.year : undefined,
-    songs: first.map(toSong),
+    songs: first.map((track) => toSong(track)),
     hasMore: all.length > FIRST_PAGE,
     sections: [],
   }
@@ -161,7 +161,7 @@ async function moreOfCollection({ id }: { id: string }) {
   const ids = remaining.get(id) ?? []
   const next = await fullTracks(ids.slice(0, FIRST_PAGE).map((trackIdValue) => ({ id: trackIdValue })))
   remaining.set(id, ids.slice(FIRST_PAGE))
-  return { songs: next.map(toSong), hasMore: ids.length > FIRST_PAGE }
+  return { songs: next.map((track) => toSong(track)), hasMore: ids.length > FIRST_PAGE }
 }
 
 /* ------------------------------------------------------------------ *
@@ -186,10 +186,10 @@ async function getArtist({ id }: { id: string }): Promise<ArtistPage> {
     shuffle: { playlistId: `artist-shuffle:${user}` },
     radio: { playlistId: `artist-radio:${user}` },
     sections: [
-      ...section('top', 'Popular tracks', (top?.collection ?? []).map(toItem), 'list'),
-      ...section('albums', 'Albums', (albums?.collection ?? []).map(toItem)),
-      ...section('latest', 'Latest tracks', (latest?.collection ?? []).map(toItem), 'list'),
-      ...section('playlists', 'Playlists', (playlists?.collection ?? []).map(toItem)),
+      ...section('top', 'Popular tracks', (top?.collection ?? []).map((entry) => toItem(entry)), 'list'),
+      ...section('albums', 'Albums', (albums?.collection ?? []).map((entry) => toItem(entry))),
+      ...section('latest', 'Latest tracks', (latest?.collection ?? []).map((entry) => toItem(entry)), 'list'),
+      ...section('playlists', 'Playlists', (playlists?.collection ?? []).map((entry) => toItem(entry))),
     ],
   }
 }
@@ -200,14 +200,16 @@ async function getArtist({ id }: { id: string }): Promise<ArtistPage> {
 
 async function related(track: string, next?: string): Promise<QueuePage> {
   const page = await api<{ collection: Raw[]; next_href?: string }>(next ?? `/tracks/${track}/related`, next ? {} : { limit: 50 })
-  return { songs: page.collection.filter(isFull).map(toSong), continuation: page.next_href }
+  return { songs: page.collection.filter(isFull).map((track) => toSong(track)), continuation: page.next_href }
 }
 
 function shuffle<T>(list: T[]): T[] {
   const copy = [...list]
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
-    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+    const swap = copy[i]
+    copy[i] = copy[j]
+    copy[j] = swap
   }
   return copy
 }
@@ -217,7 +219,7 @@ const queue = {
     const value = String(playlistId ?? '')
     if (value.startsWith('artist-shuffle:')) {
       const page = await api<{ collection: Raw[] }>(`/users/${value.slice('artist-shuffle:'.length)}/tracks`, { limit: 50 })
-      return { songs: shuffle(page.collection.filter(isFull).map(toSong)) }
+      return { songs: shuffle(page.collection.filter(isFull).map((track) => toSong(track))) }
     }
     if (value.startsWith('artist-radio:')) {
       const top = await api<{ collection: Raw[] }>(`/users/${value.slice('artist-radio:'.length)}/toptracks`, { limit: 1 })
@@ -253,13 +255,13 @@ const library = {
     if (!me.value) await refreshProfile()
     const page = await api<{ collection: Raw[]; next_href?: string }>(`/users/${me.value?.id}/track_likes`, { limit: 50 })
     likesNext = page.next_href ?? null
-    return { songs: page.collection.map((entry) => entry.track).filter(isFull).map(toSong), hasMore: Boolean(likesNext) }
+    return { songs: page.collection.map((entry) => entry.track).filter((track) => isFull(track)).map((track) => toSong(track)), hasMore: Boolean(likesNext) }
   },
   async likedMore() {
     if (!likesNext) return { songs: [], hasMore: false }
     const page = await api<{ collection: Raw[]; next_href?: string }>(likesNext)
     likesNext = page.next_href ?? null
-    return { songs: page.collection.map((entry) => entry.track).filter(isFull).map(toSong), hasMore: Boolean(likesNext) }
+    return { songs: page.collection.map((entry) => entry.track).filter((track) => isFull(track)).map((track) => toSong(track)), hasMore: Boolean(likesNext) }
   },
   async like({ song, liked }: { song: Song; liked: boolean }) {
     if (song.source !== SOURCE) return
@@ -271,7 +273,7 @@ const library = {
     return page.collection
       .map((entry) => entry.playlist ?? entry.system_playlist)
       .filter(Boolean)
-      .map(toCollection)
+      .map((playlist) => toCollection(playlist))
       .filter((item) => item.type === 'playlist')
   },
   async artists() {
@@ -296,11 +298,12 @@ async function refreshProfile() {
  * What was pasted: a cookie header ("oauth_token=…; oauth_refresh_token=…"), the two
  * values on separate lines, or just the access token (a JWT: header.payload.signature).
  */
+const jwt = (value: string | undefined) => (value && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(value) ? value : undefined)
+
 function parseSession(input: string): Session | null {
   const text = input.trim().replace(/^OAuth\s+/i, '')
   const cookie = (name: string) => new RegExp(`(?:^|[;\\s])${name}=([^;\\s]+)`).exec(text)?.[1]
   const pieces = text.split(/[\s;]+/).map((piece) => piece.replace(/^[\w-]+=/, '')).filter(Boolean)
-  const jwt = (value: string | undefined) => (value && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(value) ? value : undefined)
   const access = jwt(cookie('oauth_token')) ?? pieces.find((piece) => jwt(piece)) ?? (/^[\w.-]{20,}$/.test(text) ? text : undefined)
   if (!access) return null
   const refresh = cookie('oauth_refresh_token') ?? pieces.find((piece) => piece !== access && /^[\w.-]{16,}$/.test(piece))

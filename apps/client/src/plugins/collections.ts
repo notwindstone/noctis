@@ -159,7 +159,8 @@ export const updates = computed<CollectionEntry[]>(() => {
 export async function updateAll(): Promise<{ updated: number; failed: string[] }> {
   let updated = 0
   const failed: string[] = []
-  for (const entry of [...updates.value]) {
+  const availableUpdates = [...updates.value]
+  for (const entry of availableUpdates) {
     try {
       await installEntry(entry)
       updated++

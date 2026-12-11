@@ -13,7 +13,7 @@ export const css = /* css */ `
   overflow: hidden;
   width: 100%;
   height: 100%;
-  color: var(--lyr-fg);
+  color: var(--lyr-fg, var(--md-sys-color-on-surface, #fff));
   font-weight: var(--lyr-weight, 700);
   -webkit-tap-highlight-color: transparent;
   user-select: none;
@@ -22,59 +22,11 @@ export const css = /* css */ `
 .lyr-inline {
   --lyr-fs: clamp(17px, 5.6cqw, 30px);
   max-width: 620px;
-  border-radius: 28px;
-  box-shadow: 0 18px 48px rgb(0 0 0 / 0.35);
   cursor: pointer;
 }
 
 .lyr-full {
   --lyr-fs: clamp(26px, 7.6cqw, 46px);
-}
-
-/* ---- background ---- */
-.lyr-bg {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  background: #111;
-}
-
-.lyr-bg-art {
-  position: absolute;
-  inset: -30%;
-  filter: blur(46px) saturate(1.7) brightness(0.62);
-  transform: scale(1.25);
-}
-
-.lyr-bg-art > * {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.lyr-bg-art.is-moving {
-  animation: lyr-drift 48s linear infinite;
-}
-
-.lyr-bg::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.38));
-}
-
-.lyr-plain-bg .lyr-bg {
-  background: #141414;
-}
-
-.lyr-plain-bg .lyr-bg::after {
-  display: none;
-}
-
-@keyframes lyr-drift {
-  from { transform: scale(1.25) rotate(0deg); }
-  to { transform: scale(1.25) rotate(360deg); }
 }
 
 /* ---- scrolling ---- */
@@ -86,6 +38,10 @@ export const css = /* css */ `
   mask-image: linear-gradient(180deg, transparent 0, #000 9%, #000 86%, transparent 100%);
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 9%, #000 86%, transparent 100%);
 }
+
+/* The cover replacement is a real lyric viewport too: wheel, touch drag and line taps work
+   without requiring the user to open the separate lyrics overlay. */
+.lyr-inline .lyr-viewport { touch-action: pan-y; }
 
 .lyr-viewport.is-plain {
   overflow-y: auto;
@@ -273,7 +229,7 @@ export const css = /* css */ `
   height: 36px;
   border: 0;
   border-radius: 50%;
-  color: #fff;
+  color: var(--md-sys-color-on-surface, #fff);
   background: rgb(0 0 0 / 0.32);
   cursor: pointer;
 }
@@ -309,7 +265,7 @@ export const css = /* css */ `
   display: flex;
   flex-direction: column;
   color: #fff;
-  background: #000;
+  background: var(--md-sys-color-surface, #1d1d1f);
 }
 
 .lyr-overlay .lyr-pane { flex: 1 1 auto; min-height: 0; }
@@ -335,6 +291,8 @@ export const css = /* css */ `
   text-align: center;
   line-height: 1.25;
 }
+
+.lyr-top-spacer { flex: 1; }
 
 .lyr-titles strong,
 .lyr-titles span {
@@ -372,18 +330,46 @@ export const css = /* css */ `
   bottom: 0;
   left: 0;
   z-index: 3;
-  padding: 18px 22px calc(var(--safe-bottom, 0px) + 14px);
-  background: linear-gradient(0deg, rgb(0 0 0 / 0.55), transparent);
+  padding: 10px 22px calc(var(--safe-bottom, 0px) + 14px);
+  background: linear-gradient(0deg, var(--md-sys-color-surface, #1d1d1f), transparent);
+  transition: opacity 0.3s ease, transform 0.3s ease;
 }
 
+.lyr-controls-hidden .lyr-bottom { opacity: 0; transform: translateY(16px); pointer-events: none; }
+
 .lyr-bottom {
-  /* The seek bar is the app's own; give it colours that read on the dark backdrop. */
   --md-sys-color-primary: #fff;
   --md-sys-color-secondary-container: rgb(255 255 255 / 0.28);
   --md-sys-color-on-surface-variant: rgb(255 255 255 / 0.8);
 }
 
 .lyr-bottom .seek { margin-bottom: 4px; }
+
+.lyr-track-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.lyr-track-titles {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.lyr-track-titles strong,
+.lyr-track-titles span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lyr-track-titles strong { font-size: 15px; font-weight: 700; }
+.lyr-track-titles span { font-size: 13px; opacity: 0.7; }
+.lyr-track-meta .lyr-icon-button { flex: none; background: transparent; }
 
 .lyr-controls {
   display: flex;

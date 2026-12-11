@@ -12,7 +12,10 @@ import { hasNoctisPlugin, isDesktop, Noctis } from './native'
  *   `/auth-callback.html` (see AUTH_CALLBACK).
  */
 export async function openAuthWindow(options: { url: string; redirect: string; title?: string }): Promise<string> {
-  if (hasNoctisPlugin) return (await Noctis.openAuth(options)).url
+  if (hasNoctisPlugin) {
+    const authorization = await Noctis.openAuth(options)
+    return authorization.url
+  }
   if (isDesktop) return invoke<string>('open_auth', options)
 
   return new Promise<string>((resolve, reject) => {
@@ -27,13 +30,13 @@ export async function openAuthWindow(options: { url: string; redirect: string; t
       channel.close()
       reject(new Error('Sign-in timed out'))
     }, 10 * 60_000)
-    channel.onmessage = (event: MessageEvent<{ url?: string }>) => {
+    channel.addEventListener('message', (event: MessageEvent<{ url?: string }>) => {
       const url = event.data?.url
       if (!url || !url.startsWith(options.redirect)) return
       window.clearTimeout(timeout)
       channel.close()
       resolve(url)
-    }
+    })
   })
 }
 

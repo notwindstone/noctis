@@ -93,7 +93,7 @@ function settle() {
     el.style.borderRadius = ''
     el.style.zIndex = ''
     el.style.boxShadow = ''
-    el.classList.remove('is-gesture-top', 'is-gesture-below')
+    el.classList.remove('is-gesture-top', 'is-gesture-below', 'is-leaving', 'is-entering')
   }
   touched.clear()
   if (scrim.value) {
@@ -160,6 +160,14 @@ function gestureFrame(state: GestureState) {
   if (scrim.value) scrim.value.style.opacity = String(0.32 * (1 - p))
 }
 
+/**
+ * Screens slide over each other by default. A theme whose screens are see-through can set
+ * `--screen-motion: fade-through` on <html> (see PLUGINS.md): a short fade with a small
+ * slide, where the old screen is nearly gone before the new one shows, so the two never
+ * read as one on top of the other.
+ */
+const fadeThrough = () => getComputedStyle(document.documentElement).getPropertyValue('--screen-motion').trim() === 'fade-through'
+
 const animator: StackAnimator = {
   async push(from, to) {
     // The new screen is rendered by Vue on the next tick; animate only once it exists.
@@ -168,15 +176,22 @@ const animator: StackAnimator = {
     const newEl = layer(to)
     mark(newEl)
     if (newEl) newEl.style.zIndex = '2'
+    const fade = fadeThrough()
     await Promise.all([
-      animate(newEl, [
-        { transform: 'translate3d(22%, 0, 0)', opacity: 0 },
-        { transform: 'none', opacity: 1 },
-      ], { duration: 360, easing: EMPHASIZED_DECEL }),
+      animate(newEl, fade
+        ? [
+            { transform: 'translate3d(6%, 0, 0)', opacity: 0 },
+            { transform: 'translate3d(6%, 0, 0)', opacity: 0, offset: 0.3 },
+            { transform: 'none', opacity: 1 },
+          ]
+        : [
+            { transform: 'translate3d(22%, 0, 0)', opacity: 0 },
+            { transform: 'none', opacity: 1 },
+          ], { duration: fade ? 260 : 360, easing: EMPHASIZED_DECEL }),
       animate(oldEl, [
         { transform: 'none', opacity: 1 },
-        { transform: 'translate3d(-10%, 0, 0)', opacity: 0 },
-      ], { duration: 240, easing: EMPHASIZED_ACCEL }),
+        { transform: fade ? 'translate3d(-3%, 0, 0)' : 'translate3d(-10%, 0, 0)', opacity: 0 },
+      ], fade ? { duration: 100, easing: 'linear' } : { duration: 240, easing: EMPHASIZED_ACCEL }),
     ])
   },
 
@@ -185,16 +200,28 @@ const animator: StackAnimator = {
     const oldEl = layer(from)
     const newEl = layer(to)
     mark(oldEl)
+    mark(newEl)
     if (oldEl) oldEl.style.zIndex = '2'
+    // The stack only pops once this ends, so `is-current` is still the old screen: themes
+    // that restyle a transition need these to tell which way it goes.
+    oldEl?.classList.add('is-leaving')
+    newEl?.classList.add('is-entering')
+    const fade = fadeThrough()
     await Promise.all([
       animate(oldEl, [
         { transform: 'none', opacity: 1 },
-        { transform: 'translate3d(22%, 0, 0)', opacity: 0 },
-      ], { duration: 220, easing: EMPHASIZED_ACCEL }),
-      animate(newEl, [
-        { transform: 'translate3d(-10%, 0, 0)', opacity: 0 },
-        { transform: 'none', opacity: 1 },
-      ], { duration: 340, easing: EMPHASIZED_DECEL }),
+        { transform: fade ? 'translate3d(6%, 0, 0)' : 'translate3d(22%, 0, 0)', opacity: 0 },
+      ], fade ? { duration: 100, easing: 'linear' } : { duration: 220, easing: EMPHASIZED_ACCEL }),
+      animate(newEl, fade
+        ? [
+            { transform: 'translate3d(-3%, 0, 0)', opacity: 0 },
+            { transform: 'translate3d(-3%, 0, 0)', opacity: 0, offset: 0.3 },
+            { transform: 'none', opacity: 1 },
+          ]
+        : [
+            { transform: 'translate3d(-10%, 0, 0)', opacity: 0 },
+            { transform: 'none', opacity: 1 },
+          ], { duration: fade ? 240 : 340, easing: EMPHASIZED_DECEL }),
     ])
   },
 

@@ -106,12 +106,16 @@ function required(context: SubsonicContext, name: string): string {
 const notFound = (what: string) => new SubsonicError(ERRORS.notFound, `${what} not found`)
 const iso = (ms: number) => new Date(ms).toISOString()
 
+const uid = (context: SubsonicContext) => context.user.id
+
 function endpoints(services: Services): Record<string, SubsonicHandler> {
   const { catalog, media, recommender, scanners, registry } = { ...services, registry: services?.subsonic }
-  const uid = (context: SubsonicContext) => context.user.id
 
   /** Songs for a queue or bookmarks response, in order, skipping ones that left the catalog. */
-  const children = async (ids: string[], user: number) => (await catalog.songs(ids, user)).map(songToChild)
+  const children = async (ids: string[], user: number) => {
+    const songs2 = await catalog.songs(ids, user)
+    return songs2.map((song) => songToChild(song))
+  }
 
   return {
     /* ---------------- System ---------------- */
@@ -157,12 +161,14 @@ function endpoints(services: Services): Record<string, SubsonicHandler> {
     getArtist: async (context) => {
       const artist = await catalog.artist(required(context, 'id'), uid(context))
       if (!artist) throw notFound('Artist')
-      return { artist: { ...artistToID3(artist), album: (await catalog.artistAlbums(artist.id, uid(context))).map(albumToID3) } }
+      const albums = await catalog.artistAlbums(artist.id, uid(context))
+      return { artist: { ...artistToID3(artist), album: albums.map((album) => albumToID3(album)) } }
     },
     getAlbum: async (context) => {
       const album = await catalog.album(required(context, 'id'), uid(context))
       if (!album) throw notFound('Album')
-      return { album: { ...albumToID3(album), song: (await catalog.albumSongs(album.id, uid(context))).map(songToChild) } }
+      const songs = await catalog.albumSongs(album.id, uid(context))
+      return { album: { ...albumToID3(album), song: songs.map((song) => songToChild(song)) } }
     },
     getSong: async (context) => {
       const song = await catalog.song(required(context, 'id'), uid(context))
@@ -173,9 +179,15 @@ function endpoints(services: Services): Record<string, SubsonicHandler> {
     getMusicDirectory: async (context) => {
       const id = required(context, 'id')
       const artist = await catalog.artist(id, uid(context))
-      if (artist) return { directory: { id: artist.id, name: artist.name, child: (await catalog.artistAlbums(artist.id, uid(context))).map(albumToChild) } }
+      if (artist) {
+        const albums = await catalog.artistAlbums(artist.id, uid(context))
+        return { directory: { id: artist.id, name: artist.name, child: albums.map((album) => albumToChild(album)) } }
+      }
       const album = await catalog.album(id, uid(context))
-      if (album) return { directory: { id: album.id, parent: album.artist_id, name: album.name, child: (await catalog.albumSongs(album.id, uid(context))).map(songToChild) } }
+      if (album) {
+        const songs = await catalog.albumSongs(album.id, uid(context))
+        return { directory: { id: album.id, parent: album.artist_id, name: album.name, child: songs.map((song) => songToChild(song)) } }
+      }
       throw notFound('Directory')
     },
     getGenres: async () => ({ genres: { genre: await catalog.genres() } }),
@@ -183,16 +195,31 @@ function endpoints(services: Services): Record<string, SubsonicHandler> {
     getArtistInfo: () => ({ artistInfo: {} }),
     getAlbumInfo2: () => ({ albumInfo: {} }),
     getAlbumInfo: () => ({ albumInfo: {} }),
-    getTopSongs: async (context) => ({ topSongs: { song: (await catalog.topSongs(required(context, 'artist'), int(context.param('count'), 50, 500), uid(context))).map(songToChild) } }),
+    getTopSongs: async (context) => {
+      const songs = await catalog.topSongs(required(context, 'artist'), int(context.param('count'), 50, 500), uid(context))
+      return { topSongs: { song: songs.map((song) => songToChild(song)) } }
+    },
     getSimilarSongs2: async (context) => {
       const id = required(context, 'id')
       const kind = catalog.kindOf(id)
       let seed: string | undefined
-      if (kind === 'song') seed = id
-      else if (kind === 'album') seed = (await catalog.albumSongs(id))[0]?.id
-      else if (kind === 'artist') {
-        const album = (await catalog.artistAlbums(id))[0]
-        seed = album ? (await catalog.albumSongs(album.id))[0]?.id : undefined
+      switch (kind) {
+        case 'song': {
+          seed = id
+          break
+        }
+        case 'album': {
+          const songs = await catalog.albumSongs(id)
+          seed = songs[0]?.id
+          break
+        }
+        case 'artist': {
+          const albums = await catalog.artistAlbums(id)
+          const album = albums[0]
+          const [song] = album ? await catalog.albumSongs(album.id) : []
+          seed = song?.id
+          break
+        }
       }
       if (!seed) throw notFound('Item')
       const ids = await recommender.recommend({ user: uid(context), seed, limit: int(context.param('count'), 50, 500), context: 'similar' })
@@ -200,26 +227,30 @@ function endpoints(services: Services): Record<string, SubsonicHandler> {
     },
 
     /* ---------------- Lists ---------------- */
-    getAlbumList2: async (context) => ({ albumList2: { album: (await albumList(context)).map(albumToID3) } }),
-    getAlbumList: async (context) => ({ albumList: { album: (await albumList(context)).map(albumToChild) } }),
-    getRandomSongs: async (context) => ({
-      randomSongs: {
-        song: (
-          await catalog.randomSongs(
-            {
-              size: int(context.param('size'), 10, 500),
-              genre: context.param('genre'),
-              fromYear: context.param('fromYear') ? int(context.param('fromYear'), 0) : undefined,
-              toYear: context.param('toYear') ? int(context.param('toYear'), 9999) : undefined,
-            },
-            uid(context),
-          )
-        ).map(songToChild),
-      },
-    }),
-    getSongsByGenre: async (context) => ({
-      songsByGenre: { song: (await catalog.songsByGenre(required(context, 'genre'), int(context.param('count'), 10, 500), int(context.param('offset'), 0), uid(context))).map(songToChild) },
-    }),
+    getAlbumList2: async (context) => {
+      const albums = await albumList(context)
+      return { albumList2: { album: albums.map((album) => albumToID3(album)) } }
+    },
+    getAlbumList: async (context) => {
+      const albums = await albumList(context)
+      return { albumList: { album: albums.map((album) => albumToChild(album)) } }
+    },
+    getRandomSongs: async (context) => {
+      const songs = await catalog.randomSongs(
+        {
+          size: int(context.param('size'), 10, 500),
+          genre: context.param('genre'),
+          fromYear: context.param('fromYear') ? int(context.param('fromYear'), 0) : undefined,
+          toYear: context.param('toYear') ? int(context.param('toYear'), 9999) : undefined,
+        },
+        uid(context),
+      )
+      return { randomSongs: { song: songs.map((song) => songToChild(song)) } }
+    },
+    getSongsByGenre: async (context) => {
+      const songs = await catalog.songsByGenre(required(context, 'genre'), int(context.param('count'), 10, 500), int(context.param('offset'), 0), uid(context))
+      return { songsByGenre: { song: songs.map((song) => songToChild(song)) } }
+    },
     getStarred2: async (context) => {
       const starred = await catalog.starred(uid(context))
       return { starred2: { artist: starred.artists.map(artistToID3), album: starred.albums.map(albumToID3), song: starred.songs.map(songToChild) } }
@@ -241,7 +272,10 @@ function endpoints(services: Services): Record<string, SubsonicHandler> {
     },
 
     /* ---------------- Playlists ---------------- */
-    getPlaylists: async (context) => ({ playlists: { playlist: (await catalog.playlists(uid(context))).map(playlistToSubsonic) } }),
+    getPlaylists: async (context) => {
+      const playlists = await catalog.playlists(uid(context))
+      return { playlists: { playlist: playlists.map((playlist) => playlistToSubsonic(playlist)) } }
+    },
     getPlaylist: async (context) => {
       const playlist = await catalog.playlist(required(context, 'id'))
       if (!playlist || (playlist.owner_id !== uid(context) && !playlist.public)) throw notFound('Playlist')
@@ -266,16 +300,18 @@ function endpoints(services: Services): Record<string, SubsonicHandler> {
       const isPublic = context.param('public')
       if (isPublic === 'true' && !context.can('playlists.public')) throw new SubsonicError(ERRORS.notAuthorized, 'You may not make playlists public')
       await catalog.updatePlaylist(playlist.id, { name: context.param('name'), comment: context.param('comment'), public: isPublic === undefined ? undefined : isPublic === 'true' })
-      const remove = new Set(context.all('songIndexToRemove').map((index) => Number(index)))
+      const remove = new Set(context.all('songIndexToRemove').map(Number))
       const adding = context.all('songIdToAdd')
       if (remove.size > 0 || adding.length > 0) {
-        const songs = (await catalog.playlistSongIds(playlist.id)).filter((_, index) => !remove.has(index))
+        const result = await catalog.playlistSongIds(playlist.id)
+        const songs = result.filter((_, index) => !remove.has(index))
         await catalog.setPlaylistSongs(playlist.id, [...songs, ...adding])
       }
       return {}
     },
     deletePlaylist: async (context) => {
-      await catalog.deletePlaylist((await ownPlaylist(context, required(context, 'id'))).id)
+      const playlist = await ownPlaylist(context, required(context, 'id'))
+      await catalog.deletePlaylist(playlist.id)
       return {}
     },
 
@@ -296,7 +332,8 @@ function endpoints(services: Services): Record<string, SubsonicHandler> {
       // Only submissions count as plays ("now playing" notifications don't).
       if (context.param('submission') === 'false') return {}
       const times = context.all('time')
-      const known = new Set((await catalog.songs(context.all('id'))).map((song) => song.id))
+      const songs = await catalog.songs(context.all('id'))
+      const known = new Set(songs.map((song) => song.id))
       for (const [index, id] of context.all('id').entries()) {
         if (known.has(id)) await catalog.scrobble(uid(context), id, times[index] ? Number(times[index]) : Date.now())
       }
@@ -309,7 +346,7 @@ function endpoints(services: Services): Record<string, SubsonicHandler> {
       if (!queue) return {}
       return {
         playQueue: {
-          current: queue.current_index !== null ? queue.song_ids[queue.current_index] : undefined,
+          current: queue.current_index === null ? undefined : queue.song_ids[queue.current_index],
           position: queue.position_ms,
           username: context.user.name,
           changed: iso(queue.changed),
@@ -322,7 +359,7 @@ function endpoints(services: Services): Record<string, SubsonicHandler> {
       const ids = context.all('id')
       const current = context.param('current')
       const index = current ? ids.indexOf(current) : -1
-      await catalog.savePlayQueue(uid(context), { songIds: ids, currentIndex: index >= 0 ? index : ids.length ? 0 : null, positionMs: int(context.param('position'), 0), changedBy: context.param('c') ?? '' })
+      await catalog.savePlayQueue(uid(context), { songIds: ids, currentIndex: index >= 0 ? index : (ids.length > 0 ? 0 : null), positionMs: int(context.param('position'), 0), changedBy: context.param('c') ?? '' })
       return {}
     },
     // indexBasedQueue: the same, but the current song is an index (the queue may repeat songs).
@@ -343,14 +380,15 @@ function endpoints(services: Services): Record<string, SubsonicHandler> {
     savePlayQueueByIndex: async (context) => {
       const ids = context.all('id')
       const raw = context.param('currentIndex')
-      const index = raw === undefined ? (ids.length ? 0 : null) : int(raw, 0)
+      const index = raw === undefined ? (ids.length > 0 ? 0 : null) : int(raw, 0)
       if (index !== null && ids.length > 0 && index >= ids.length) throw new SubsonicError(ERRORS.generic, 'currentIndex is outside the queue')
       await catalog.savePlayQueue(uid(context), { songIds: ids, currentIndex: index, positionMs: int(context.param('position'), 0), changedBy: context.param('c') ?? '' })
       return {}
     },
     getBookmarks: async (context) => {
       const bookmarks = await catalog.bookmarks(uid(context))
-      const songs = new Map((await catalog.songs(bookmarks.map((bookmark) => bookmark.song_id), uid(context))).map((song) => [song.id, song]))
+      const entries = await catalog.songs(bookmarks.map((bookmark) => bookmark.song_id), uid(context))
+      const songs = new Map(entries.map((song) => [song.id, song]))
       return {
         bookmarks: {
           bookmark: bookmarks

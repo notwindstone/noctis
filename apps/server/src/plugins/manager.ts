@@ -1,5 +1,5 @@
 import { mkdir, readdir, stat, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import nodePath from 'node:path'
 import {
   clientArchiveOf,
   describeProblem,
@@ -101,10 +101,12 @@ export class PluginManager {
   async discover(): Promise<PluginArchive[]> {
     await mkdir(this.config.pluginsDir, { recursive: true })
     const archives: PluginArchive[] = []
-    for (const name of (await readdir(this.config.pluginsDir)).sort()) {
-      const path = join(this.config.pluginsDir, name)
+    const entries = await readdir(this.config.pluginsDir)
+    for (const name of entries.sort()) {
+      const path = nodePath.join(this.config.pluginsDir, name)
       try {
-        if ((await stat(path)).isDirectory()) {
+        const entry = await stat(path)
+        if (entry.isDirectory()) {
           const archive = await readFolder(name, path)
           if (archive) archives.push(archive)
         } else if (/\.(noctis|zip)$/i.test(name)) {
@@ -181,10 +183,11 @@ export class PluginManager {
    * can import Node/Bun modules, and changed code is never served from a stale cache.
    */
   private async importServerHalf(archive: PluginArchive): Promise<{ default?: unknown }> {
-    const hash = (await sha256Hex(archive.server ?? '')).slice(0, 16)
-    const dir = join(this.config.dataDir, 'cache', 'plugins', `${archive.id}-${hash}`)
+    const digest = await sha256Hex(archive.server ?? '')
+    const hash = digest.slice(0, 16)
+    const dir = nodePath.join(this.config.dataDir, 'cache', 'plugins', `${archive.id}-${hash}`)
     await mkdir(dir, { recursive: true })
-    const file = join(dir, 'server.mjs')
+    const file = nodePath.join(dir, 'server.mjs')
     await writeFile(file, archive.server ?? '')
     return import(file)
   }
@@ -235,16 +238,16 @@ export class PluginManager {
 
 /** An unpacked plugin folder (for development): metadata.json plus its entry files. */
 async function readFolder(name: string, path: string): Promise<PluginArchive | null> {
-  const manifestFile = Bun.file(join(path, 'metadata.json'))
+  const manifestFile = Bun.file(nodePath.join(path, 'metadata.json'))
   if (!(await manifestFile.exists())) return null
   const manifest = parseManifest(await manifestFile.json())
   const read = async (file: string) => {
-    const handle = Bun.file(join(path, file))
+    const handle = Bun.file(nodePath.join(path, file))
     return (await handle.exists()) ? handle.text() : undefined
   }
   // A TypeScript server half is built on the fly, bundling its npm packages.
   const buildServer = async () => {
-    const entry = join(path, 'src', 'server.ts')
+    const entry = nodePath.join(path, 'src', 'server.ts')
     if (!(await Bun.file(entry).exists())) return read('server.js')
     const result = await Bun.build({ entrypoints: [entry], target: 'bun', format: 'esm', external: ['elysia'] })
     if (!result.success) throw new AggregateError(result.logs, `${name}: building src/server.ts failed`)
@@ -253,7 +256,7 @@ async function readFolder(name: string, path: string): Promise<PluginArchive | n
   const archive: PluginArchive = {
     id: idFromFileName(name),
     manifest,
-    client: manifest.side !== 'server' ? await read('index.js') : undefined,
+    client: manifest.side === 'server' ? undefined : await read('index.js'),
     server: runsOnServer(manifest) ? await buildServer() : undefined,
   }
   if (runsOnServer(manifest) && archive.server === undefined) throw new Error(`${name} has no server.js or src/server.ts`)

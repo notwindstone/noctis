@@ -101,6 +101,7 @@ export class Accounts {
   async create(name: string, password: string, groups: string[] = ['users']): Promise<User> {
     if (!USERNAME.test(name)) throw new AuthError(10, 'Usernames are 1–64 letters, digits, ".", "_" or "-"')
     if (password.length < 8) throw new AuthError(10, 'Passwords need at least 8 characters')
+    // oxlint-disable-next-line unicorn/no-array-callback-reference -- Account lookup takes a username.
     if (await this.find(name)) throw new AuthError(10, 'That username is taken')
     const hash = await Bun.password.hash(password)
     const [row] = await this.sql`INSERT INTO users (name, password_hash, created) VALUES (${name}, ${hash}, ${Date.now()}) RETURNING id`
@@ -146,7 +147,8 @@ export class Accounts {
 
   async users(): Promise<User[]> {
     const rows = await this.sql`SELECT id FROM users ORDER BY lower(name)`
-    return (await Promise.all(rows.map((row: { id: number }) => this.byId(row.id)))).filter((user): user is User => user !== null)
+    const results = await Promise.all(rows.map((row: { id: number }) => this.byId(row.id)))
+    return results.filter((user): user is User => user !== null)
   }
 
   /* ---------------- Groups ---------------- */

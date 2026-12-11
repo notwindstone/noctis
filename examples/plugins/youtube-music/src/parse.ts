@@ -42,9 +42,9 @@ function refs(list: RefLike[] | undefined): ArtistRef[] {
 function isExplicit(badges: unknown): boolean {
   const list: unknown[] = Array.isArray(badges)
     ? badges
-    : badges && typeof badges === 'object' && Symbol.iterator in badges
+    : (badges && typeof badges === 'object' && Symbol.iterator in badges
       ? [...(badges as Iterable<unknown>)]
-      : []
+      : [])
   return list.some(
     (badge) =>
       typeof badge === 'object' &&
@@ -72,7 +72,7 @@ function artistsFromSubtitle(subtitle: string): ArtistRef[] {
 
 /** "1.2M plays", "3,456", "980K views" → a number; undefined when there isn't one. */
 function countOf(value: unknown): number | undefined {
-  const text = typeof value === 'number' ? String(value) : typeof value === 'string' ? value : ''
+  const text = typeof value === 'number' ? String(value) : (typeof value === 'string' ? value : '')
   const match = /(\d[\d.,]*)\s*([KMB])?/i.exec(text)
   if (!match) return undefined
   const amount = Number(match[1].replace(/,/g, match[2] ? '.' : ''))
@@ -104,7 +104,7 @@ export function fromListItem(item: YTNodes.MusicResponsiveListItem): Item | null
       }
     }
 
-    case 'album':
+    case 'album': {
       if (!item.id) return null
       return {
         type: 'album',
@@ -116,8 +116,9 @@ export function fromListItem(item: YTNodes.MusicResponsiveListItem): Item | null
         explicit: isExplicit(item.badges),
         kind: secondLine.split(' • ')[0] || undefined,
       }
+    }
 
-    case 'playlist':
+    case 'playlist': {
       if (!item.id) return null
       return {
         type: 'playlist',
@@ -126,10 +127,12 @@ export function fromListItem(item: YTNodes.MusicResponsiveListItem): Item | null
         subtitle: secondLine || undefined,
         thumbnail,
       }
+    }
 
-    case 'artist':
+    case 'artist': {
       if (!item.id) return null
       return { type: 'artist', id: item.id, name: item.name ?? '', subtitle: secondLine || undefined, thumbnail }
+    }
 
     case 'library_artist': {
       // Library artist pages are "MPLA" + channel id; the public artist page is nicer.
@@ -178,13 +181,15 @@ export function fromTwoRowItem(item: YTNodes.MusicTwoRowItem): Item | null {
       return album
     }
 
-    case 'playlist':
+    case 'playlist': {
       if (!item.id) return null
       return { type: 'playlist', id: stripBrowsePrefix(item.id), title, subtitle: subtitle || undefined, thumbnail }
+    }
 
-    case 'artist':
+    case 'artist': {
       if (!item.id) return null
       return { type: 'artist', id: item.id, name: title, subtitle: item.subscribers || subtitle || undefined, thumbnail }
+    }
 
     default: {
       if (payload.videoId && !payload.playlistId?.startsWith('RD')) {
@@ -222,7 +227,7 @@ export function fromPanelVideo(video: YTNodes.PlaylistPanelVideo): Song | null {
     type: 'song',
     id: video.video_id,
     title: textOf(video.title),
-    artists: artists.length > 0 ? artists : video.author ? [{ name: video.author }] : [],
+    artists: artists.length > 0 ? artists : (video.author ? [{ name: video.author }] : []),
     album: video.album?.id ? { id: video.album.id, name: video.album.name } : undefined,
     duration: video.duration?.seconds || undefined,
     thumbnail: largest(video.thumbnail),

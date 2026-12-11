@@ -37,6 +37,7 @@ export default function lyrics({ Plugin, Noctis }: PluginScope) {
     icon: 'lyrics',
     label: 'Lyrics',
     action: 'lyrics.open',
+    group: 'go',
     visible: () => settings.enabled,
     filled: () => view.fullscreen,
   }
@@ -58,14 +59,14 @@ export default function lyrics({ Plugin, Noctis }: PluginScope) {
     style = document.createElement('style')
     style.dataset.plugin = Plugin.id
     style.textContent = css
-    document.head.appendChild(style)
+    document.head.append(style)
 
     Noctis.registerIcon('lyr-expand', EXPAND_ICON)
     Plugin.registerComponent('PlayerArt', PlayerArt)
 
     host = document.createElement('div')
     host.dataset.plugin = Plugin.id
-    document.body.appendChild(host)
+    document.body.append(host)
     app = createApp(Overlay)
     app.mount(host)
 
@@ -100,10 +101,10 @@ export default function lyrics({ Plugin, Noctis }: PluginScope) {
     closeFullscreen()
     stopFollowing?.()
     stopFollowing = null
-    stopWatch.splice(0).forEach((stop) => stop())
+    for (const stop of stopWatch.splice(0)) stop()
     unregisterBack?.()
     unregisterBack = null
-    added.splice(0).forEach((undo) => undo())
+    for (const undo of added.splice(0)) undo()
     app?.unmount()
     app = null
     host?.remove()

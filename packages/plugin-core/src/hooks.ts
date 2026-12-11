@@ -56,7 +56,8 @@ export function createHookRegistry<Name extends string>(
 
   async function run<T>(name: Name, timing: HookTiming, value: unknown): Promise<HookOutcome<T>> {
     // Copy: a hook may (un)subscribe while the list runs.
-    for (const hook of [...points[name][timing]]) {
+    const hooks = [...points[name][timing]]
+    for (const hook of hooks) {
       let result: HookResponse | void
       try {
         result = await hook(value)

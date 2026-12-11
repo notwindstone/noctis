@@ -1,5 +1,5 @@
 import { readdir, stat } from 'node:fs/promises'
-import { extname, join, relative, resolve, sep } from 'node:path'
+import nodePath from 'node:path'
 import { parseFile, selectCover } from 'music-metadata'
 
 /**
@@ -44,10 +44,10 @@ async function* walk(dir: string): AsyncGenerator<string> {
   }
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     if (entry.name.startsWith('.')) continue
-    const path = join(dir, entry.name)
+    const path = nodePath.join(dir, entry.name)
     // Symlinks aren't followed: everything served stays inside the directories.
     if (entry.isDirectory()) yield* walk(path)
-    else if (entry.isFile() && AUDIO.has(extname(entry.name).toLowerCase())) yield path
+    else if (entry.isFile() && AUDIO.has(nodePath.extname(entry.name).toLowerCase())) yield path
   }
 }
 
@@ -57,7 +57,7 @@ export default async function localLibrary({ Plugin, Noctis }: Scope) {
 
   let directories: string[] = await Plugin.storage.get('directories', null)
   if (!directories) {
-    directories = (process.env.LOCAL_LIBRARY_DIRS ?? '').split(':').filter(Boolean).map((dir) => resolve(dir))
+    directories = (process.env.LOCAL_LIBRARY_DIRS ?? '').split(':').filter(Boolean).map((dir) => nodePath.resolve(dir))
     await Plugin.storage.set('directories', directories)
   }
   const byHash = () => new Map(directories.map((dir) => [hashOf(dir), dir]))
@@ -69,15 +69,16 @@ export default async function localLibrary({ Plugin, Noctis }: Scope) {
     const slash = externalId.indexOf('/')
     const dir = byHash().get(externalId.slice(0, slash))
     if (!dir) return null
-    const full = resolve(dir, externalId.slice(slash + 1))
-    return full.startsWith(dir + sep) ? full : null
+    const full = nodePath.resolve(dir, externalId.slice(slash + 1))
+    return full.startsWith(dir + nodePath.sep) ? full : null
   }
 
   async function add(file: string, id: string) {
     const { common, format } = await parseFile(file, { duration: false, skipCovers: true })
-    const extension = extname(file).toLowerCase()
-    const name = file.split(sep).pop()!.replace(/\.[^.]+$/, '')
+    const extension = nodePath.extname(file).toLowerCase()
+    const name = file.split(nodePath.sep).pop()!.replace(/\.[^.]+$/, '')
     const codec = (format.codec ?? '').toLowerCase()
+    const entry = await stat(file)
     await catalog.upsertSong({
       title: common.title ?? name,
       artist: common.artist ?? common.albumartist ?? 'Unknown artist',
@@ -98,7 +99,7 @@ export default async function localLibrary({ Plugin, Noctis }: Scope) {
         sampleRate: format.sampleRate,
         bitDepth: format.bitsPerSample,
         channels: format.numberOfChannels,
-        size: (await stat(file)).size,
+        size: entry.size,
         lossless: format.lossless ?? LOSSLESS.has(codec),
       },
     })
@@ -114,7 +115,7 @@ export default async function localLibrary({ Plugin, Noctis }: Scope) {
       for (const dir of directories) {
         const hash = hashOf(dir)
         for await (const file of walk(dir)) {
-          const id = `${hash}/${relative(dir, file).split(sep).join('/')}`
+          const id = `${hash}/${nodePath.relative(dir, file).split(nodePath.sep).join('/')}`
           try {
             await add(file, id)
             seen.add(id)
@@ -134,6 +135,11 @@ export default async function localLibrary({ Plugin, Noctis }: Scope) {
   }
 
   Plugin.permissions.define('local-library.manage', 'Choose the directories of the local library and rescan it')
+
+  const allowed = async (request: Request) => {
+    const user = await auth.userFrom(request)
+    return user && auth.can(user, 'local-library.manage') ? user : null
+  }
 
   function attach() {
     Plugin.defineProvider('local', {
@@ -155,9 +161,9 @@ export default async function localLibrary({ Plugin, Noctis }: Scope) {
         } catch {
           /* fall back to a cover file */
         }
-        const dir = path.slice(0, path.lastIndexOf(sep))
+        const dir = path.slice(0, path.lastIndexOf(nodePath.sep))
         for (const name of COVER_FILES) {
-          const file = Bun.file(join(dir, name))
+          const file = Bun.file(nodePath.join(dir, name))
           if (await file.exists()) return new Response(file)
         }
         return null
@@ -167,10 +173,6 @@ export default async function localLibrary({ Plugin, Noctis }: Scope) {
     Plugin.defineScanner('local', { name: 'Local library', scan, status: () => ({ ...status }) })
 
     // Admin routes: which directories, and rescans.
-    const allowed = async (request: Request) => {
-      const user = await auth.userFrom(request)
-      return user && auth.can(user, 'local-library.manage') ? user : null
-    }
     Plugin.routes((app: any) =>
       app
         .get('/directories', async ({ request, status: reply }: any) => {
@@ -181,7 +183,7 @@ export default async function localLibrary({ Plugin, Noctis }: Scope) {
           if (!(await allowed(request))) return reply(403, { error: 'Not allowed' })
           const next: string[] = []
           for (const dir of body.directories as string[]) {
-            const full = resolve(dir)
+            const full = nodePath.resolve(dir)
             const info = await stat(full).catch(() => null)
             if (!info?.isDirectory()) return reply(400, { error: `"${dir}" isn't a directory on the server` })
             next.push(full)

@@ -173,7 +173,7 @@ function decodeRow(row: string): string {
 async function searchQuery({ query, type }: { query: string; type: string }): Promise<SearchResult> {
   const wanted = SEARCH_TYPES[type]?.param ?? ''
   // Tag searches ride the open JSON endpoint; everything else needs the search page.
-  if (/^#/.test(query.trim())) {
+  if (query.trim().startsWith('#')) {
     const tags = await tagSearch(query.trim().slice(1))
     return {
       sections: section('tags', 'Tags', tags.map((tag) => ({
@@ -260,20 +260,22 @@ const FEATURED = [
   'bandcamp:album:3075750591', // Massive Attack — Free Remixes (Vol 1)
 ]
 
-async function loadHome(): Promise<HomeResult> {
-  const settled = async <T>(promise: Promise<T>): Promise<T | null> => {
-    try {
-      return await promise
-    } catch {
-      return null
-    }
+const settled = async <T>(promise: Promise<T>): Promise<T | null> => {
+  try {
+    return await promise
+  } catch {
+    return null
   }
-  const featured = (await Promise.all(FEATURED.map(async (id) => {
+}
+
+async function loadHome(): Promise<HomeResult> {
+  const results = await Promise.all(FEATURED.map(async (id) => {
     const embed = await settled(embedOf(id))
     if (!embed?.linkback && !embed) return null
     rememberPermalink(id, embed.linkback)
     return toAlbumItem(embed.albumId, embed.title || embed.artist, embed.artist, embed.artId, embed.subdomain || undefined)
-  }))).filter((item): item is Item => item !== null)
+  }))
+  const featured = results.filter((item): item is Item => item !== null)
   return {
     sections: [
       ...section('featured', 'Featured releases', featured),
@@ -299,7 +301,9 @@ function shuffle<T>(list: T[]): T[] {
   const copy = [...list]
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
-    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+    const swap = copy[i]
+    copy[i] = copy[j]
+    copy[j] = swap
   }
   return copy
 }
@@ -333,10 +337,11 @@ const queue = {
     const [first] = seed.kind === 'song' ? [seed.song] : []
     if (first) {
       const subdomain = first.artists?.find((artist) => artist.id?.startsWith(`${SOURCE}:artist:`))?.id?.split(':').pop()
-      const more = subdomain ? (await artistSongs(subdomain)).filter((song) => song.id !== first.id) : []
+      const tracks = subdomain ? await artistSongs(subdomain) : []
+      const more = tracks.filter((song) => song.id !== first.id)
       return { songs: [first, ...shuffle(more)] }
     }
-    const album = seed.kind === 'album' ? seed.album : seed.kind === 'playlist' ? seed.playlist : null
+    const album = seed.kind === 'album' ? seed.album : (seed.kind === 'playlist' ? seed.playlist : null)
     if (album) {
       const page = await getCollection({ id: album.id })
       return { songs: page.songs }

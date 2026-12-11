@@ -49,7 +49,8 @@ export function matchScore(wanted: Song, candidate: Song): number {
   const altered = ALTERED.exec(`${candidate.title.toLowerCase()}`)?.[0]
   if (altered && !wanted.title.toLowerCase().includes(altered)) return 0
   const candidateArtists = normalize(candidate.artists.map((artist) => artist.name).join(' '))
-  const titleWithoutArtist = wanted.artists.reduce((title, artist) => title.replace(normalize(artist.name), ' '), normalize(candidate.title))
+  let titleWithoutArtist = normalize(candidate.title)
+  for (const artist of wanted.artists) titleWithoutArtist = titleWithoutArtist.replace(normalize(artist.name), ' ')
   const title = Math.max(overlap(wanted.title, candidate.title), overlap(wanted.title, titleWithoutArtist))
   const names = wanted.artists.map((artist) => normalize(artist.name)).filter(Boolean)
   const haystack = `${candidateArtists} ${normalize(candidate.title)}`
@@ -77,7 +78,7 @@ export async function candidatesOn(service: string, song: Song, accept: (candida
 }
 
 const MAX_REMEMBERED = 2000
-const RETRY_MISSES = 7 * 24 * 3600_000
+const RETRY_MISSES = 7 * 24 * 3_600_000
 
 /**
  * Offer `service` as a source for songs from other services, as a "Play from" option

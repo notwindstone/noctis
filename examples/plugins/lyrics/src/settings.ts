@@ -3,7 +3,7 @@
  * the lyrics view both read it, so a change shows up live.
  */
 
-export const SOURCE_IDS = ['local', 'youlyplus', 'betterlyrics', 'musixmatch', 'netease', 'qq', 'kugou', 'lrclib', 'unison', 'genius'] as const
+export const SOURCE_IDS = ['local', 'youlyplus', 'betterlyrics', 'paxsenix', 'simpmusic', 'musixmatch', 'netease', 'qq', 'kugou', 'lrclib', 'unison', 'genius'] as const
 
 export interface Settings {
   enabled: boolean
@@ -34,6 +34,7 @@ export interface Settings {
   deeplKey: string
   musixmatchToken: string
   boiduKey: string
+  paxsenixKey: string
   aiKind: 'openai' | 'anthropic'
   aiUrl: string
   aiKey: string
@@ -43,8 +44,6 @@ export interface Settings {
   textSize: number
   fontWeight: number
   align: 'left' | 'center' | 'right'
-  background: 'artwork' | 'gradient' | 'plain'
-  backgroundMotion: boolean
   subLineScale: number
 
   /* Animation */
@@ -140,6 +139,7 @@ export const DEFAULTS: Settings = {
   deeplKey: '',
   musixmatchToken: '',
   boiduKey: '',
+  paxsenixKey: '',
   aiKind: 'openai',
   aiUrl: 'https://api.openai.com/v1',
   aiKey: '',
@@ -148,8 +148,6 @@ export const DEFAULTS: Settings = {
   textSize: 1,
   fontWeight: 700,
   align: 'left',
-  background: 'artwork',
-  backgroundMotion: true,
   subLineScale: 0.5,
 
   preset: 'apple',

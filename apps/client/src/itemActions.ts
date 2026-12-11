@@ -46,7 +46,7 @@ export function useItemDelegation(context: () => ItemListContext) {
 
   function songList(item: Song) {
     const { items, play, title } = context()
-    if (play !== 'list') return undefined
+    if (play !== 'list') return
     const songs = items.filter((entry): entry is Song => entry.type === 'song')
     return { songs, index: Math.max(0, songs.indexOf(item)), title: title ?? '' }
   }

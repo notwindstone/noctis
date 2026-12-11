@@ -35,8 +35,8 @@ async function load() {
       const own = await ownPlaylists(activeService.value?.id === 'noctis-server')
       items.value = [...own, ...(hasLibrary.value ? await getLibraryPlaylists() : [])]
     }
-  } catch (cause) {
-    error.value = describeError(cause)
+  } catch (error_) {
+    error.value = describeError(error_)
   } finally {
     loading.value = false
   }

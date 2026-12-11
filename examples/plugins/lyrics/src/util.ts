@@ -46,7 +46,7 @@ export function messageOf(error: unknown): string {
 export function decodeEntities(text: string): string {
   return text
     .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(Number.parseInt(code, 16)))
     .replace(/&quot;/g, '"')
     .replace(/&apos;|&#39;/g, "'")
     .replace(/&lt;/g, '<')
@@ -109,7 +109,7 @@ export interface Candidate {
 export function scoreCandidate(query: Query, candidate: Candidate): number {
   const title = similarity(cleanTitle(query.title), cleanTitle(candidate.title))
   const wantedArtists = query.artists.join(' ')
-  const artist = wantedArtists && candidate.artists.length ? Math.max(...candidate.artists.map((name) => similarity(name, wantedArtists)), similarity(candidate.artists.join(' '), wantedArtists)) : 0.5
+  const artist = wantedArtists && candidate.artists.length > 0 ? Math.max(...candidate.artists.map((name) => similarity(name, wantedArtists)), similarity(candidate.artists.join(' '), wantedArtists)) : 0.5
   let score = title * 0.65 + artist * 0.35
   if (query.duration && candidate.duration) {
     const gap = Math.abs(query.duration - candidate.duration)
@@ -146,9 +146,9 @@ let opened: Promise<IDBDatabase> | undefined
 function open(): Promise<IDBDatabase> {
   opened ??= new Promise((resolve, reject) => {
     const request = indexedDB.open(DB, 1)
-    request.onupgradeneeded = () => request.result.createObjectStore('kv')
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
+    request.addEventListener('upgradeneeded', () => request.result.createObjectStore('kv'))
+    request.addEventListener('success', () => resolve(request.result))
+    request.addEventListener('error', () => reject(request.error))
   })
   return opened
 }
@@ -157,8 +157,8 @@ async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
   const db = await open()
   return new Promise((resolve, reject) => {
     const request = action(db.transaction('kv', mode).objectStore('kv'))
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
+    request.addEventListener('success', () => resolve(request.result))
+    request.addEventListener('error', () => reject(request.error))
   })
 }
 
@@ -190,6 +190,24 @@ export const kv = {
       /* nothing */
     }
   },
+  async removePrefix(prefix: string): Promise<void> {
+    try {
+      const db = await open()
+      await new Promise<void>((resolve) => {
+        const store = db.transaction('kv', 'readwrite').objectStore('kv')
+        const cursor = store.openCursor()
+        cursor.addEventListener('success', () => {
+          const at = cursor.result
+          if (!at) return resolve()
+          if (String(at.key).startsWith(prefix)) at.delete()
+          at.continue()
+        })
+        cursor.addEventListener('error', () => resolve())
+      })
+    } catch {
+      /* nothing */
+    }
+  },
   async clear(): Promise<void> {
     try {
       await run('readwrite', (store) => store.clear())
@@ -204,13 +222,13 @@ export const kv = {
       await new Promise<void>((resolve) => {
         const store = db.transaction('kv', 'readwrite').objectStore('kv')
         const cursor = store.openCursor()
-        cursor.onsuccess = () => {
+        cursor.addEventListener('success', () => {
           const at = cursor.result
           if (!at) return resolve()
           if (!String(at.key).startsWith('local:')) at.delete()
           at.continue()
-        }
-        cursor.onerror = () => resolve()
+        })
+        cursor.addEventListener('error', () => resolve())
       })
     } catch {
       /* nothing */
@@ -224,7 +242,7 @@ export const kv = {
         const entries: { key: IDBValidKey; at: number }[] = []
         const store = db.transaction('kv', 'readwrite').objectStore('kv')
         const cursor = store.openCursor()
-        cursor.onsuccess = () => {
+        cursor.addEventListener('success', () => {
           const at = cursor.result
           if (at) {
             if (!String(at.key).startsWith('local:')) entries.push({ key: at.key, at: (at.value as Stored<unknown>).at })
@@ -234,8 +252,8 @@ export const kv = {
           entries.sort((a, b) => b.at - a.at)
           for (const old of entries.slice(limit)) store.delete(old.key)
           resolve()
-        }
-        cursor.onerror = () => resolve()
+        })
+        cursor.addEventListener('error', () => resolve())
       })
     } catch {
       /* nothing */

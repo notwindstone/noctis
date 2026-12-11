@@ -1,4 +1,6 @@
+mod appearance;
 mod auth;
+mod discord_rpc;
 mod files;
 mod launch;
 mod media;
@@ -43,11 +45,16 @@ pub fn run() {
                     let _ = window.hide();
                 }
             }
+            if matches!(event, WindowEvent::Destroyed) && window.label() == "main" {
+                window.state::<discord_rpc::DiscordPresence>().clear();
+            }
         })
         .invoke_handler(tauri::generate_handler![
+            appearance::system_appearance,
             auth::open_auth,
             auth::open_cookie_login,
             auth::capture_web_response,
+            discord_rpc::set_discord_presence,
             files::offline_delete,
             files::offline_dir,
             files::offline_move,
@@ -59,6 +66,7 @@ pub fn run() {
             tray::show_main_window
         ])
         .setup(move |app| {
+            app.manage(discord_rpc::start(app.handle().clone()));
             // The window is made here (not from the config alone) so its profile can be elsewhere.
             let config = app.config().app.windows.first().cloned().expect("a window in tauri.conf.json");
             media::init(app.handle(), &app.state::<launch::LaunchOptions>());

@@ -68,12 +68,13 @@ async function fetchBytes(url: string): Promise<ArrayBuffer> {
 
 /** Every segment of a media playlist, joined: EXT-X-MAP (the init segment) first. */
 async function joinPlaylist(playlistUrl: string): Promise<Blob> {
-  const text = await (await fetch(playlistUrl)).text()
+  const response = await fetch(playlistUrl)
+  const text = await response.text()
   const base = new URL(playlistUrl)
   const init = /#EXT-X-MAP:URI="([^"]+)"/.exec(text)?.[1]
   const segments = text.split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('#'))
   const urls = [...(init ? [init] : []), ...segments].map((url) => new URL(url, base).href)
-  const parts: ArrayBuffer[] = new Array(urls.length)
+  const parts: ArrayBuffer[] = []
   let next = 0
   await Promise.all(
     Array.from({ length: Math.min(PARALLEL, urls.length) }, async () => {
@@ -86,12 +87,13 @@ async function joinPlaylist(playlistUrl: string): Promise<Blob> {
   return new Blob(parts, { type: 'audio/mp4' })
 }
 
+const cacheExpiresSoon = () => Date.now() + 20 * 60_000
+
 export async function resolveStream({ song, efficient }: { song: Song; efficient: boolean }): Promise<StreamInfo> {
   const id = rawId(song.id)
   const cached = joined.get(`${id}:${efficient}`)
   // Never cached by the app (expiresAt within its 20-minute margin): the blob may be revoked later.
-  const soon = () => Date.now() + 20 * 60_000
-  if (cached) return { url: cached.url, mimeType: cached.mimeType, bitrate: cached.bitrate, contentLength: cached.size, expiresAt: soon() }
+  if (cached) return { url: cached.url, mimeType: cached.mimeType, bitrate: cached.bitrate, contentLength: cached.size, expiresAt: cacheExpiresSoon() }
 
   const track = await api<Raw>(`/tracks/${id}`)
   if (track.policy === 'BLOCK') throw new StreamError('This track is not available in your country')
@@ -107,7 +109,7 @@ export async function resolveStream({ song, efficient }: { song: Song; efficient
   const { url } = await api<{ url: string }>(transcoding.url, { track_authorization: track.track_authorization })
   if (!url) throw new StreamError('SoundCloud refused the stream')
   const bitrate = Number(/(\d+)k/.exec(transcoding.preset)?.[1] ?? 128) * 1000
-  const expires = Number(new URL(url).searchParams.get('expires')) * 1000 || Date.now() + 3600_000
+  const expires = Number(new URL(url).searchParams.get('expires')) * 1000 || Date.now() + 3_600_000
 
   if (transcoding.format.protocol === 'progressive') {
     return { url, mimeType: transcoding.format.mime_type.split(';')[0], bitrate, expiresAt: expires }
@@ -120,5 +122,5 @@ export async function resolveStream({ song, efficient }: { song: Song; efficient
   const blob = await joinPlaylist(url)
   const entry = { url: URL.createObjectURL(blob), size: blob.size, mimeType: 'audio/mp4', bitrate }
   keep(`${id}:${efficient}`, entry)
-  return { url: entry.url, mimeType: entry.mimeType, bitrate, contentLength: entry.size, expiresAt: soon() }
+  return { url: entry.url, mimeType: entry.mimeType, bitrate, contentLength: entry.size, expiresAt: cacheExpiresSoon() }
 }

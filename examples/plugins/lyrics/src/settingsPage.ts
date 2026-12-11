@@ -57,7 +57,7 @@ function toggle<K extends keyof Settings>(key: K, title: string, icon: string, d
 }
 
 /** A row that edits a piece of text (an address, a key) in a dialog. */
-function text<K extends 'libreUrl' | 'libreKey' | 'deeplKey' | 'musixmatchToken' | 'boiduKey' | 'aiUrl' | 'aiKey' | 'aiModel'>(key: K, title: string, icon: string, options: { secret?: boolean; description?: string } = {}): Row {
+function text<K extends 'libreUrl' | 'libreKey' | 'deeplKey' | 'musixmatchToken' | 'boiduKey' | 'paxsenixKey' | 'aiUrl' | 'aiKey' | 'aiModel'>(key: K, title: string, icon: string, options: { secret?: boolean; description?: string } = {}): Row {
   return {
     id: key,
     icon,
@@ -120,9 +120,10 @@ function presetRow(): Row {
 
 export const SECTION = { id: 'lyrics', icon: 'lyrics', title: 'Lyrics', description: 'Sources, translation, romanization and animation' }
 
+const languageOptions = (): [string, string][] => [['app', 'Same as the app'], ...TARGET_LANGUAGES]
+
 export function buildSettings() {
   const { group } = Noctis
-  const languageOptions = (): [string, string][] => [['app', 'Same as the app'], ...TARGET_LANGUAGES]
 
   return [
     group('general', [
@@ -150,7 +151,7 @@ export function buildSettings() {
         },
       },
     ]),
-    { id: 'n-sources', type: 'note' as const, text: 'NetEase, QQ Music, Musixmatch and Genius need the Android, desktop or iOS app: browsers block their requests. LRCLIB and your own files work everywhere. You can attach a .lrc, .ttml or .srt file to a song from the lyrics screen (⋮).' },
+    { id: 'n-sources', type: 'note' as const, text: 'NetEase, QQ Music, Musixmatch, KuGou, SimpMusic, Paxsenix and Genius need the Android, desktop or iOS app: browsers block their requests. LRCLIB and your own files work everywhere. You can attach a .lrc, .ttml or .srt file to a song from the lyrics screen (⋮).' },
 
     { id: 'h-translate', type: 'header' as const, title: 'Translation' },
     group('translation', [
@@ -161,7 +162,6 @@ export function buildSettings() {
         ['source', 'Only what the source ships'],
         ...[...translators.values()].map((t): [string, string] => [t.id, t.name]),
       ], 'Automatic: DeepL or AI when set up, then Google'),
-      toggle('skipOwnLanguage', 'Skip lines already in that language', 'check'),
     ]),
 
     { id: 'h-romanize', type: 'header' as const, title: 'Romanization' },
@@ -181,6 +181,7 @@ export function buildSettings() {
       text('libreKey', 'LibreTranslate key', 'password', { secret: true }),
       text('musixmatchToken', 'Musixmatch token', 'password', { secret: true, description: 'Optional: a usertoken from the Musixmatch app. Without it Musixmatch is asked anonymously, which it sometimes refuses' }),
       text('boiduKey', 'BetterLyrics API key', 'password', { secret: true, description: 'From boidu.dev. Turns on the BetterLyrics source' }),
+      text('paxsenixKey', 'Paxsenix API key', 'password', { secret: true, description: 'Optional. Enables the Paxsenix multi-catalogue source' }),
       text('deeplKey', 'DeepL API key', 'password', { secret: true, description: 'Keys ending in :fx use the free API' }),
       choice('aiKind', 'AI service', 'suggest', [['openai', 'OpenAI-compatible'], ['anthropic', 'Anthropic']]),
       text('aiUrl', 'AI address', 'cloud', { description: 'OpenAI-compatible: the base URL (…/v1). Anthropic: https://api.anthropic.com' }),
@@ -193,8 +194,6 @@ export function buildSettings() {
       choice('textSize', 'Text size', 'list', [[0.85, 'Small'], [1, 'Normal'], [1.2, 'Large'], [1.45, 'Huge']]),
       choice('fontWeight', 'Text weight', 'list', [[500, 'Regular'], [600, 'Medium'], [700, 'Bold'], [800, 'Heavy']]),
       choice('align', 'Alignment', 'list', [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]),
-      choice('background', 'Background', 'wallpaper', [['artwork', 'Blurred artwork'], ['gradient', 'Colour from artwork'], ['plain', 'Plain dark']]),
-      toggle('backgroundMotion', 'Slowly move the background', 'wallpaper'),
       choice('subLineScale', 'Translation and romaji size', 'list', [[0.4, 'Small'], [0.5, 'Normal'], [0.65, 'Large']]),
     ]),
 
@@ -233,4 +232,3 @@ export function buildSettings() {
     ]),
   ]
 }
-

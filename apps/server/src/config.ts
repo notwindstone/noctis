@@ -1,4 +1,4 @@
-import { join, resolve } from 'node:path'
+import path from 'node:path'
 
 /** Server settings, from environment variables (see .env.example). */
 export interface ServerConfig {
@@ -39,13 +39,13 @@ export interface ServerConfig {
 const flag = (value: string | undefined, fallback: boolean) => (value === undefined ? fallback : /^(1|true|yes|on)$/i.test(value))
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): ServerConfig {
-  const dataDir = resolve(env.NOCTIS_DATA_DIR ?? 'data')
+  const dataDir = path.resolve(env.NOCTIS_DATA_DIR ?? 'data')
   return {
     name: env.NOCTIS_NAME ?? 'Noctis',
     port: Number(env.NOCTIS_PORT ?? 4747),
     hostname: env.NOCTIS_HOST ?? '0.0.0.0',
     dataDir,
-    pluginsDir: resolve(env.NOCTIS_PLUGINS_DIR ?? join(dataDir, 'plugins')),
+    pluginsDir: path.resolve(env.NOCTIS_PLUGINS_DIR ?? path.join(dataDir, 'plugins')),
     enforceClientPlugins: flag(env.NOCTIS_ENFORCE_CLIENT_PLUGINS, true),
     maxBodyBytes: Number(env.NOCTIS_MAX_BODY_BYTES ?? 1024 * 1024),
     databaseUrl: env.NOCTIS_DATABASE_URL ?? 'postgres://noctis:noctis@localhost:5432/noctis',
@@ -54,6 +54,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     admin: env.NOCTIS_ADMIN_USER && env.NOCTIS_ADMIN_PASSWORD ? { name: env.NOCTIS_ADMIN_USER, password: env.NOCTIS_ADMIN_PASSWORD } : null,
     openRegistration: flag(env.NOCTIS_OPEN_REGISTRATION, false),
     guestAccess: flag(env.NOCTIS_GUEST_ACCESS, false),
-    webClient: flag(env.NOCTIS_WEB_CLIENT, true) ? resolve(env.NOCTIS_WEB_CLIENT_DIR ?? join(import.meta.dir, '../../client/dist')) : null,
+    webClient: flag(env.NOCTIS_WEB_CLIENT, true) ? path.resolve(env.NOCTIS_WEB_CLIENT_DIR ?? path.join(import.meta.dir, '../../client/dist')) : null,
   }
 }

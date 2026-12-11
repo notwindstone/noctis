@@ -67,6 +67,7 @@ export function initDragScroll() {
       list.style.scrollBehavior = behavior
     }
     // The release would count as a click on whatever is under the pointer.
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Each drag uses its own one-shot listener so its cleanup cannot remove another drag’s listener.
     const swallow = (event: Event) => event.stopPropagation()
     window.addEventListener('click', swallow, { capture: true, once: true })
     window.setTimeout(() => window.removeEventListener('click', swallow, true), 0)

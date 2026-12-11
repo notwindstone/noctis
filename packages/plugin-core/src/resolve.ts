@@ -87,8 +87,8 @@ export function resolveLoadOrder(plugins: ResolvablePlugin[]): Resolution {
       }
     }
     state.set(id, 'done')
-    if (!ok) broken.add(id)
-    else order.push(id)
+    if (ok) order.push(id)
+    else broken.add(id)
     return ok
   }
 
@@ -99,16 +99,21 @@ export function resolveLoadOrder(plugins: ResolvablePlugin[]): Resolution {
 /** A problem as a sentence, for logs and error screens. */
 export function describeProblem(problem: DependencyProblem): string {
   switch (problem.kind) {
-    case 'missing':
+    case 'missing': {
       return `${problem.id} needs ${problem.dependency} ${problem.wanted}, which isn't installed`
-    case 'version':
+    }
+    case 'version': {
       return `${problem.id} needs ${problem.dependency} ${problem.wanted}, but ${problem.found} is installed`
-    case 'incompatible':
+    }
+    case 'incompatible': {
       return `${problem.id} can't run together with ${problem.other}`
-    case 'blocked':
+    }
+    case 'blocked': {
       return `${problem.id} can't load because ${problem.dependency} can't`
-    case 'cycle':
+    }
+    case 'cycle': {
       return `Plugins depend on each other in a loop: ${problem.path.join(' → ')}`
+    }
   }
 }
 

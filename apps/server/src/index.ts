@@ -32,6 +32,8 @@ async function shutdown() {
   await server.stop()
   await plugins.stopAll()
   await services.close()
+  // Stop after cleanup even if a plugin left background work scheduled.
+  // oxlint-disable-next-line unicorn/no-process-exit
   process.exit(0)
 }
 process.on('SIGINT', shutdown)

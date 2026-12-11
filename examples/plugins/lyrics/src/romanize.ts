@@ -50,11 +50,12 @@ const BASE: Record<string, string> = {
 
 const SMALL_Y: Record<string, string> = { ゃ: 'a', ゅ: 'u', ょ: 'o' }
 /** Small vowels after a consonant kana make foreign sounds (ファ → fa, ティ → ti). */
+const SMALL_VOWEL_STEMS = new Map([['fu', 'f'], ['u', 'w'], ['te', 't'], ['de', 'd']])
 const SMALL_VOWEL: Record<string, string> = { ぁ: 'a', ぃ: 'i', ぅ: 'u', ぇ: 'e', ぉ: 'o' }
 
 /** Katakana → hiragana, so there is one table. */
 function toHiragana(text: string): string {
-  return text.replace(/[ァ-ヶ]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0x60))
+  return text.replace(/[ァ-ヶ]/g, (char) => String.fromCodePoint(char.codePointAt(0)! - 0x60))
 }
 
 function kanaToRomaji(input: string): { text: string; complete: boolean } {
@@ -90,7 +91,7 @@ function kanaToRomaji(input: string): { text: string; complete: boolean } {
     } else if (next && SMALL_VOWEL[next] && syllable.length >= 2) {
       // ふぁ → fa, てぃ → ti, うぃ → wi
       const vowel = SMALL_VOWEL[next]
-      syllable = (syllable === 'fu' ? 'f' : syllable === 'u' ? 'w' : syllable === 'te' ? 't' : syllable === 'de' ? 'd' : syllable.slice(0, -1)) + vowel
+      syllable = (SMALL_VOWEL_STEMS.get(syllable) ?? syllable.slice(0, -1)) + vowel
       i++
     }
     if (char === 'ん') {
@@ -119,11 +120,11 @@ const FINAL_SOUND = ['', 'k', 'k', 'k', 'n', 'n', 'n', 't', 'l', 'k', 'm', 'p', 
 const LIAISON = ['', 'g', 'kk', 'gs', 'n', 'nj', 'nh', 'd', 'r', 'lg', 'lm', 'lb', 'ls', 'lt', 'lp', 'lh', 'm', 'b', 'bs', 's', 'ss', 'ng', 'j', 'ch', 'k', 't', 'p', 'h']
 
 function hangulToRoman(text: string): string {
-  const syllables = Array.from(text)
+  const syllables = [...text]
   let out = ''
   for (let i = 0; i < syllables.length; i++) {
-    const code = syllables[i].codePointAt(0)! - 0xac00
-    if (code < 0 || code > 11171) {
+    const code = syllables[i].codePointAt(0)! - 0xAC_00
+    if (code < 0 || code > 11_171) {
       out += syllables[i]
       continue
     }
@@ -132,14 +133,11 @@ function hangulToRoman(text: string): string {
     const final = code % 28
     out += INITIALS[initial] + VOWELS[vowel]
     if (final === 0) continue
-    const next = syllables[i + 1]?.codePointAt(0)! - 0xac00
-    const nextStartsWithVowel = next >= 0 && next <= 11171 && Math.floor(next / 588) === 11
-    if (nextStartsWithVowel) {
-      // 먹어 → meogeo: the final is sounded as the next syllable's start.
-      out += LIAISON[final]
-    } else {
-      out += FINAL_SOUND[final]
-    }
+    const nextCode = syllables[i + 1]?.codePointAt(0)
+    const next = (nextCode ?? 0) - 0xAC_00
+    const nextStartsWithVowel = next >= 0 && next <= 11_171 && Math.floor(next / 588) === 11
+    // 먹어 → meogeo: the final is sounded as the next syllable's start.
+    out += nextStartsWithVowel ? LIAISON[final] : FINAL_SOUND[final]
   }
   return out.replace(/\s+/g, ' ').trim()
 }
@@ -159,7 +157,7 @@ const CYRILLIC_MAP: Record<string, string> = {
 }
 
 function cyrillicToLatin(text: string): string {
-  return Array.from(text)
+  return [...text]
     .map((char) => {
       const lower = char.toLowerCase()
       const mapped = CYRILLIC_MAP[lower]
@@ -186,13 +184,17 @@ export function romanizeLine(text: string, hint: { japanese?: boolean } = {}): R
       const result = kanaToRomaji(text)
       return { text: result.text, complete: result.complete && !HAN.test(result.text) }
     }
-    case 'ko':
+    case 'ko': {
       return { text: hangulToRoman(text), complete: true }
-    case 'zh':
+    }
+    case 'zh': {
       return { text: hanToPinyin(text), complete: true }
-    case 'ru':
+    }
+    case 'ru': {
       return { text: cyrillicToLatin(text), complete: true }
-    default:
+    }
+    default: {
       return null
+    }
   }
 }

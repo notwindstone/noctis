@@ -53,16 +53,23 @@ export class Recommender {
       }
     }
 
-    const seeds = seed ? [seed] : [...new Set((await this.catalog.recentPlays(user, 50)).map((play) => play.song_id))].slice(0, 10)
+    const recent = seed ? [] : await this.catalog.recentPlays(user, 50)
+    const seeds = seed ? [seed] : [...new Set(recent.map((play) => play.song_id))].slice(0, 10)
     // Without a seed, don't recommend what was just played.
     if (!seed) for (const id of seeds) exclude.add(id)
 
-    for (const id of seeds) add((await this.catalog.coPlayed(id, limit)).map((row) => row.song_id))
+    for (const id of seeds) {
+      const plays = await this.catalog.coPlayed(id, limit)
+      add(plays.map((row) => row.song_id))
+    }
     for (const id of seeds) {
       const song = await this.catalog.song(id, user)
       if (song) add(await this.catalog.similarTo(song, Math.ceil(limit / seeds.length) + 5))
     }
-    if (picked.size < limit) add((await this.catalog.randomSongs({ size: limit * 2 }, user)).map((row) => row.id))
+    if (picked.size < limit) {
+      const songs = await this.catalog.randomSongs({ size: limit * 2 }, user)
+      add(songs.map((row) => row.id))
+    }
     return [...picked]
   }
 }

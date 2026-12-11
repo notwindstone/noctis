@@ -12,6 +12,12 @@ interface Message<T = unknown> {
   body: T
 }
 
+interface MacroCalls {
+  'matcher.track.get'?: Message<{ track?: { track_name?: string; artist_name?: string; instrumental?: number } }>
+  'track.richsync.get'?: Message<{ richsync?: { richsync_body?: string } }>
+  'track.subtitles.get'?: Message<{ subtitle_list?: { subtitle?: { subtitle_body?: string } }[] }>
+}
+
 let token = ''
 
 /** An anonymous token from Musixmatch's desktop-app endpoint, kept for later calls. */
@@ -26,7 +32,7 @@ async function getToken(fresh = false): Promise<string> {
   return value
 }
 
-async function macro(query: Query, retry = true): Promise<Record<string, Message<any>> | null> {
+async function macro(query: Query, retry = true): Promise<MacroCalls | null> {
   const user = await getToken(!retry)
   const params = new URLSearchParams({
     format: 'json',
@@ -43,7 +49,7 @@ async function macro(query: Query, retry = true): Promise<Record<string, Message
     usertoken: user,
   })
   const reply = await http(`${BASE}/macro.subtitles.get?${params}`, { headers: HEADERS })
-  const message = (reply.data as { message?: Message<{ macro_calls?: Record<string, Message> }> })?.message
+  const message = (reply.data as { message?: Message<{ macro_calls?: MacroCalls }> })?.message
   // 401 with "captcha" means the token was throttled; one fresh token usually clears it.
   if (message && message.header.status_code === 401 && retry) {
     token = ''
@@ -72,7 +78,7 @@ export const musixmatch: LyricsSource = {
     if (!track) return null
     const titleScore = similarity(cleanTitle(query.title), cleanTitle(String(track.track_name ?? '')))
     const artistScore = similarity(query.artists.join(' '), String(track.artist_name ?? ''))
-    if (titleScore < 0.6 || (query.artists.length && artistScore < 0.4)) return null
+    if (titleScore < 0.6 || (query.artists.length > 0 && artistScore < 0.4)) return null
     if (track.instrumental === 1) return { source: 'musixmatch', sourceName: 'Musixmatch', lines: [], sync: 'none', instrumental: true }
 
     let lines: Line[] = []

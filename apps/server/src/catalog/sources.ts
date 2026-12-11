@@ -60,7 +60,8 @@ export class Sources {
 
   async forSong(song: SongRow, user: User): Promise<SongSources> {
     const rows = await this.catalog.sources(song.id)
-    const streamable = new Set((await this.media.streamable(song.id)).map((source) => `${source.provider}:${source.external_id}`))
+    const available = await this.media.streamable(song.id)
+    const streamable = new Set(available.map((source) => `${source.provider}:${source.external_id}`))
     const id = encodeURIComponent(song.id)
     const sources: SongSource[] = rows.map((row) => {
       const key = `${row.provider}:${row.external_id}`

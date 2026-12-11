@@ -43,7 +43,7 @@ function onUp() {
 }
 
 function onKey(event: KeyboardEvent) {
-  const step = event.key === 'ArrowRight' ? 5 : event.key === 'ArrowLeft' ? -5 : 0
+  const step = event.key === 'ArrowRight' ? 5 : (event.key === 'ArrowLeft' ? -5 : 0)
   if (step) {
     event.preventDefault()
     emit('seek', Math.min(props.duration, Math.max(0, props.position + step)))

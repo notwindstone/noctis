@@ -51,12 +51,15 @@ async function run(id: string) {
       if (song) await toggleLike(song)
       return
     }
-    case '__toggle':
+    case '__toggle': {
       return togglePlay()
-    case '__previous':
+    }
+    case '__previous': {
       return previous()
-    case '__next':
+    }
+    case '__next': {
       return next()
+    }
   }
   try {
     await items[id]?.onClick()

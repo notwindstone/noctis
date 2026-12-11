@@ -4,8 +4,9 @@ import { Glass } from './glass'
 import { Noctis } from './host'
 
 /**
- * The iOS 26 tab bar: a floating glass capsule with the tabs, a glass circle for
- * search beside it, and the glass the mini player sits on.
+ * The iOS 26 tab bar: a floating glass capsule with the tabs, and the glass the mini
+ * player sits on. On desktops they're one dock along the bottom edge (ios.css). Search
+ * floats at the top of the screen.
  *
  * Keeps the `bottom-nav` class: the player measures it to place the mini player above.
  * Nothing here uses `transform` (it slides away with `bottom`): a transformed ancestor
@@ -14,7 +15,7 @@ import { Noctis } from './host'
 
 const { C } = Noctis
 const { haptic } = Noctis.libs.haptics
-const { navigate, selectTab, tab } = Noctis.libs.navigation
+const { currentStack, navigate, selectTab, tab } = Noctis.libs.navigation
 const { currentSong } = Noctis.libs.player
 const { playerExpansion } = Noctis.libs.ui
 
@@ -34,7 +35,7 @@ const barStyle = computed(() => ({
 
 /** The glass pill under the selected tab. */
 const activeIndex = computed(() => Math.max(0, items.findIndex((item) => item.id === tab.value)))
-const pillStyle = computed(() => ({ left: `calc(4px + ${activeIndex.value} * (100% - 8px) / ${items.length})` }))
+const pillStyle = computed(() => ({ '--lg-index': activeIndex.value }))
 
 /** Briefly true after a tab change: the pill stretches while it travels. */
 const moving = ref(false)
@@ -56,20 +57,23 @@ const miniStyle = computed(() => ({
   visibility: e.value > 0.4 ? ('hidden' as const) : undefined,
 }))
 
+/** Home has a search bar of its own, and searching for music means nothing in Settings. */
+const showSearch = computed(() => tab.value === 'library' && currentStack.value.length === 1)
+
 function select(id: (typeof items)[number]['id']) {
   haptic('tick')
   void selectTab(id)
 }
 
-async function search() {
+/** In this tab's own stack: one transition, and back returns here rather than to Home. */
+function search() {
   haptic('tick')
-  if (tab.value !== 'home') await selectTab('home')
   void navigate({ name: 'search' })
 }
 </script>
 
 <template>
-  <nav class="bottom-nav lg-tabbar" :style="barStyle" aria-label="Main">
+  <nav class="bottom-nav lg-tabbar" :class="{ 'is-alone': !currentSong }" :style="barStyle" aria-label="Main">
     <Glass class="lg-tabbar-tabs" macro regular>
       <div class="lg-tabbar-row" :style="{ '--lg-tabs': items.length }">
         <Glass class="lg-tab-pill" :class="{ 'is-moving': moving }" :style="pillStyle" aria-hidden="true" />
@@ -87,9 +91,10 @@ async function search() {
         </button>
       </div>
     </Glass>
-    <Glass tag="button" class="lg-tabbar-search" macro regular interactive type="button" aria-label="Search" @click="search">
-      <C.MIcon name="search" :size="26" />
-    </Glass>
   </nav>
+  <Glass v-if="showSearch" tag="button" class="lg-search" regular interactive type="button" aria-label="Search" :style="miniStyle" @click="search">
+    <C.MIcon name="search" :size="20" />
+    <span class="lg-search-label">Search</span>
+  </Glass>
   <Glass v-if="currentSong" class="lg-mini-glass" macro regular :style="miniStyle" aria-hidden="true" />
 </template>
