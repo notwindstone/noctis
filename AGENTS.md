@@ -73,6 +73,17 @@ Oxfmt handles formatting and import ordering. Pass a file or directory to `bun r
   `main.css`); backgrounds, heroes and sticky bars bleed back to the window edges.
 - Item menus are one list of action entries (`group` draws dividers): a bottom sheet for touch, `ContextMenu`
   at the pointer for a mouse (`ui.menuPoint(event)`). The webview's own right-click menu is suppressed (`main.ts`).
+- Do not edit Oxlint, Oxfmt, or ESLint rules unless explicitly asked. You may edit their include or exclude settings when needed.
+
+### Code comments
+
+- Keep comments concise. Most comments should be one or two lines.
+- Write code first. Add comments only when the code is not self-explanatory.
+- Do not hard-wrap comments to a fixed column width.
+- Use ASD-STE100 Simplified Technical English. Use simple wording.
+- Do not add comments to code copied from elsewhere.
+- Do not mention the user's task or conversation. Comments must make sense to future readers.
+- Recheck these rules often. They are easy to lose during context compaction.
 
 ## Pitfalls
 
