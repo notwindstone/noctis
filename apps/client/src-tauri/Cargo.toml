@@ -15,7 +15,13 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon", "protocol-asset"] }
 # Without its default "cookies" feature: that one keeps a `.cookies` jar in the user's
 # cache folder (outside the data directory). Plugins send the cookies they need as headers.
-tauri-plugin-http = { version = "2", default-features = false, features = ["unsafe-headers", "rustls-tls", "http2", "charset", "system-proxy"] }
+tauri-plugin-http = { version = "2", default-features = false, features = [
+  "unsafe-headers",
+  "rustls-tls",
+  "http2",
+  "charset",
+  "system-proxy",
+] }
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"

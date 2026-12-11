@@ -36,7 +36,6 @@ public class NoctisPlugin: CAPPlugin, CAPBridgedPlugin, UNUserNotificationCenter
         NoctisPlugin.pendingFiles = []
     }
 
-    /* ---------------- Things Android needs the plugin for and iOS does itself ---------------- */
 
     // The system edge-swipe is the web layer's (see back.ts): there's no predictive back to drive.
     @objc func setBackEnabled(_ call: CAPPluginCall) { call.resolve() }
@@ -64,7 +63,6 @@ public class NoctisPlugin: CAPPlugin, CAPBridgedPlugin, UNUserNotificationCenter
         }
     }
 
-    /* ---------------- Lock screen controls ---------------- */
 
     private var mediaState: [String: Any] = [:]
     private var artworkURL: String?
@@ -159,7 +157,6 @@ public class NoctisPlugin: CAPPlugin, CAPBridgedPlugin, UNUserNotificationCenter
         }
     }
 
-    /* ---------------- Notifications ---------------- */
 
     private func permissionState(_ settings: UNNotificationSettings) -> String {
         switch settings.authorizationStatus {
@@ -245,7 +242,6 @@ public class NoctisPlugin: CAPPlugin, CAPBridgedPlugin, UNUserNotificationCenter
         completionHandler()
     }
 
-    /* ---------------- Opened files ---------------- */
 
     /// A .noctis plugin opened from Files, Safari or a chat app.
     static func open(_ url: URL) {

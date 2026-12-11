@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { C } from '../plugins/components'
-import { artistNames, type Song } from '../models'
+import { computed } from "vue";
+
+import { artistNames, type Song } from "../models";
+import type { Route } from "../navigation";
 import {
   batch,
   batchPosition,
@@ -14,21 +15,22 @@ import {
   retryFailures,
   transfers,
   waiting,
-} from '../offline'
-import type { Route } from '../navigation'
+} from "../offline";
+import { C } from "../plugins/components";
 
-defineProps<{ route: Route; screenKey: number; isRoot: boolean }>()
+defineProps<{ route: Route; screenKey: number; isRoot: boolean }>();
 
-const running = computed(() => [...nowRunning.values()])
-const busy = computed(() => running.value.length > 0 || waiting.value.length > 0)
+const running = computed(() => [...nowRunning.values()]);
+const busy = computed(() => running.value.length > 0 || waiting.value.length > 0);
 
-const progressOf = (song: Song) => transfers.get(song.id)?.progress ?? 0
+const progressOf = (song: Song) => transfers.get(song.id)?.progress ?? 0;
 
 const summary = computed(() => {
-  if (batch.active) return `${batchPosition.value}${batch.failed ? ` • ${batch.failed} failed` : ''}`
-  // Once it's over, the sections below (or the empty state) say it; a "Downloaded 3 songs" line above "Nothing downloading" contradicted it.
-  return ''
-})
+  if (batch.active)
+    return `${batchPosition.value}${batch.failed ? ` • ${batch.failed} failed` : ""}`;
+  // The sections below show the final state. Do not repeat it above them.
+  return "";
+});
 </script>
 
 <template>
@@ -45,13 +47,24 @@ const summary = computed(() => {
       </h2>
       <div class="downloads-list">
         <div v-for="song in running" :key="song.id" class="item-row downloads-row">
-          <span class="item-row-art"><C.Thumb :src="song.thumbnail" :size="52" shape="rounded" icon="music" /></span>
+          <span class="item-row-art"
+            ><C.Thumb :src="song.thumbnail" :size="52" shape="rounded" icon="music"
+          /></span>
           <span class="item-row-text">
             <span class="item-row-title type-body-large">{{ song.title }}</span>
-            <span class="item-row-subtitle type-body-medium"><span>{{ artistNames(song.artists) }}</span></span>
-            <span class="downloads-bar"><span :style="{ width: `${progressOf(song) * 100}%` }" /></span>
+            <span class="item-row-subtitle type-body-medium"
+              ><span>{{ artistNames(song.artists) }}</span></span
+            >
+            <span class="downloads-bar"
+              ><span :style="{ width: `${progressOf(song) * 100}%` }"
+            /></span>
           </span>
-          <button class="icon-button" type="button" :aria-label="`Cancel ${song.title}`" @click="cancelDownload(song.id)">
+          <button
+            class="icon-button"
+            type="button"
+            :aria-label="`Cancel ${song.title}`"
+            @click="cancelDownload(song.id)"
+          >
             <C.MIcon name="close" />
           </button>
         </div>
@@ -62,12 +75,21 @@ const summary = computed(() => {
       <h2 class="downloads-heading type-title-small">Waiting • {{ waiting.length }}</h2>
       <div class="downloads-list">
         <div v-for="song in waiting" :key="song.id" class="item-row downloads-row">
-          <span class="item-row-art"><C.Thumb :src="song.thumbnail" :size="52" shape="rounded" icon="music" /></span>
+          <span class="item-row-art"
+            ><C.Thumb :src="song.thumbnail" :size="52" shape="rounded" icon="music"
+          /></span>
           <span class="item-row-text">
             <span class="item-row-title type-body-large">{{ song.title }}</span>
-            <span class="item-row-subtitle type-body-medium"><span>{{ artistNames(song.artists) }}</span></span>
+            <span class="item-row-subtitle type-body-medium"
+              ><span>{{ artistNames(song.artists) }}</span></span
+            >
           </span>
-          <button class="icon-button" type="button" :aria-label="`Remove ${song.title} from the queue`" @click="cancelDownload(song.id)">
+          <button
+            class="icon-button"
+            type="button"
+            :aria-label="`Remove ${song.title} from the queue`"
+            @click="cancelDownload(song.id)"
+          >
             <C.MIcon name="close" />
           </button>
         </div>
@@ -84,12 +106,20 @@ const summary = computed(() => {
       </h2>
       <div class="downloads-list">
         <div v-for="{ song, message } in failures" :key="song.id" class="item-row downloads-row">
-          <span class="item-row-art"><C.Thumb :src="song.thumbnail" :size="52" shape="rounded" icon="music" /></span>
+          <span class="item-row-art"
+            ><C.Thumb :src="song.thumbnail" :size="52" shape="rounded" icon="music"
+          /></span>
           <span class="item-row-text">
             <span class="item-row-title type-body-large">{{ song.title }}</span>
             <span class="item-row-subtitle type-body-medium"><span>{{ message }}</span></span>
           </span>
-          <button class="icon-button" type="button" :aria-label="`Retry ${song.title}`" :title="`Retry ${song.title}`" @click="download(song)">
+          <button
+            class="icon-button"
+            type="button"
+            :aria-label="`Retry ${song.title}`"
+            :title="`Retry ${song.title}`"
+            @click="download(song)"
+          >
             <C.MIcon name="refresh" />
           </button>
         </div>

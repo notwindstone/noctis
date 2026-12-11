@@ -1,4 +1,4 @@
-import type { PluginScope } from './host'
+import type { PluginScope } from "./host";
 
 /**
  * Tray play/pause: a left click on the desktop tray icon toggles playback, a double click
@@ -9,36 +9,36 @@ import type { PluginScope } from './host'
  */
 
 /** A second click within this many milliseconds is a double click. */
-const DOUBLE_CLICK_MS = 350
+const DOUBLE_CLICK_MS = 350;
 
 export default function trayPlayPause({ Plugin, Noctis }: PluginScope) {
-  const { player } = Noctis.libs
-  let pending: ReturnType<typeof setTimeout> | undefined
+  const { player } = Noctis.libs;
+  let pending: ReturnType<typeof setTimeout> | undefined;
 
   const onClick = () => {
     if (pending !== undefined) {
       // The second click: no pause, and the app brings the window back.
-      clearTimeout(pending)
-      pending = undefined
-      return
+      clearTimeout(pending);
+      pending = undefined;
+      return;
     }
-    if (!player.currentSong.value) return
+    if (!player.currentSong.value) return;
     pending = setTimeout(() => {
-      pending = undefined
-      void player.togglePlay()
-    }, DOUBLE_CLICK_MS)
-    return { status: 'stop' as const }
-  }
+      pending = undefined;
+      void player.togglePlay();
+    }, DOUBLE_CLICK_MS);
+    return { status: "stop" as const };
+  };
 
-  const attach = () => Plugin.subscribe('hook::onTrayClick::before', onClick)
+  const attach = () => Plugin.subscribe("hook::onTrayClick::before", onClick);
   const detach = () => {
-    clearTimeout(pending)
-    pending = undefined
-    Plugin.unsubscribe('hook::onTrayClick::before', onClick)
-  }
+    clearTimeout(pending);
+    pending = undefined;
+    Plugin.unsubscribe("hook::onTrayClick::before", onClick);
+  };
 
-  Plugin.subscribe('lifecycle::disable', detach)
-  Plugin.subscribe('lifecycle::dirty-enable', attach)
-  attach()
-  Plugin.log('Tray icon: click plays or pauses, double click opens Noctis.')
+  Plugin.subscribe("lifecycle::disable", detach);
+  Plugin.subscribe("lifecycle::dirty-enable", attach);
+  attach();
+  Plugin.log("Tray icon: click plays or pauses, double click opens Noctis.");
 }

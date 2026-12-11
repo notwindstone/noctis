@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { C } from '../plugins/components'
-import { dismissSnackbar, snackbarMessage } from '../snackbar'
+import { C } from "../plugins/components";
+import { dismissSnackbar, snackbarMessage } from "../snackbar";
 </script>
 
 <template>

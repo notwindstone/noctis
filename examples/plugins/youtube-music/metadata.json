@@ -1,16 +1,10 @@
 {
   "name": "YouTube Music",
   "version": "1.2.6",
-  "authors": [
-    "Noctis"
-  ],
+  "authors": ["Noctis"],
   "type": "unrestricted",
-  "platforms": [
-    "*"
-  ],
+  "platforms": ["*"],
   "description": "Home, search, albums, artists, radios, your library and playback from YouTube Music.",
   "source": "https://github.com/notwindstone/noctis/tree/main/examples/plugins/youtube-music",
-  "categories": [
-    "service"
-  ]
+  "categories": ["service"]
 }

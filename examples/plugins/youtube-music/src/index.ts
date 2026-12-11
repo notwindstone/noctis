@@ -1,11 +1,18 @@
-import type { PluginScope, ServiceDefinition } from './host'
-import { content, library } from './api'
-import { account, playerInnertube, refreshAccount, sessionVersion, signedIn, useAccountForContent } from './client'
-import { prewarmPoToken } from './potoken'
-import { accountActions, blocks, SECTION } from './settings'
-import { Noctis } from './host'
-import { resolveStream } from './stream'
-import { resizeThumbnail } from './thumbnails'
+import { content, library } from "./api";
+import {
+  account,
+  playerInnertube,
+  refreshAccount,
+  sessionVersion,
+  signedIn,
+  useAccountForContent,
+} from "./client";
+import type { PluginScope, ServiceDefinition } from "./host";
+import { Noctis } from "./host";
+import { prewarmPoToken } from "./potoken";
+import { accountActions, blocks, SECTION } from "./settings";
+import { resolveStream } from "./stream";
+import { resizeThumbnail } from "./thumbnails";
 
 /**
  * YouTube Music, as a plugin: one `defineService` plus a settings section, both undone
@@ -17,63 +24,63 @@ import { resizeThumbnail } from './thumbnails'
  * option in Play from. Spotify songs are skipped: that plugin matches them itself.
  */
 
-const ID = 'youtube-music'
+const ID = "youtube-music";
 
 const service: ServiceDefinition = {
-  name: 'YouTube Music',
-  icon: 'music',
+  name: "YouTube Music",
+  icon: "music",
   ...content,
   // Library endpoints exist only with an account; without them the app shows
   // on-device likes and history instead.
   get library() {
-    return signedIn.value ? library : undefined
+    return signedIn.value ? library : undefined;
   },
   streams: { resolve: resolveStream },
   thumbnails: { resize: resizeThumbnail },
   account: {
     get signedIn() {
-      return signedIn.value
+      return signedIn.value;
     },
     get info() {
-      return account.value
+      return account.value;
     },
     get sessionKey() {
-      return `${signedIn.value && useAccountForContent.value ? 'account' : 'guest'}:${sessionVersion.value}`
+      return `${signedIn.value && useAccountForContent.value ? "account" : "guest"}:${sessionVersion.value}`;
     },
     section: SECTION.id,
-    signInTitle: 'Sign in to YouTube Music',
-    signInDescription: 'Get your playlists, likes and personal mixes',
+    signInTitle: "Sign in to YouTube Music",
+    signInDescription: "Get your playlists, likes and personal mixes",
     refresh: refreshAccount,
     ...accountActions,
   },
-}
+};
 
 export default function youtubeMusic({ Plugin }: PluginScope) {
-  let warmup = 0
-  let stopMatching: (() => void) | null = null
+  let warmup = 0;
+  let stopMatching: (() => void) | null = null;
 
   const attach = () => {
-    Plugin.defineService(ID, service)
-    Plugin.defineSection(SECTION, blocks, 0)
-    stopMatching ??= Noctis.libs.matching.offerAsSource(ID, { skip: ['spotify'] })
-    if (signedIn.value && !account.value) void refreshAccount()
+    Plugin.defineService(ID, service);
+    Plugin.defineSection(SECTION, blocks, 0);
+    stopMatching ??= Noctis.libs.matching.offerAsSource(ID, { skip: ["spotify"] });
+    if (signedIn.value && !account.value) void refreshAccount();
     // Loading YouTube's player script and BotGuard takes a few seconds; do it before the
     // first tap on a song rather than after.
     warmup = window.setTimeout(() => {
-      void playerInnertube().catch(() => {})
-      prewarmPoToken()
-    }, 1500)
-  }
+      void playerInnertube().catch(() => {});
+      prewarmPoToken();
+    }, 1500);
+  };
 
   const detach = () => {
-    window.clearTimeout(warmup)
-    stopMatching?.()
-    stopMatching = null
-    Plugin.removeService(ID)
-    Plugin.removeSection(SECTION.id)
-  }
+    window.clearTimeout(warmup);
+    stopMatching?.();
+    stopMatching = null;
+    Plugin.removeService(ID);
+    Plugin.removeSection(SECTION.id);
+  };
 
-  Plugin.subscribe('lifecycle::disable', detach)
-  Plugin.subscribe('lifecycle::dirty-enable', attach)
-  attach()
+  Plugin.subscribe("lifecycle::disable", detach);
+  Plugin.subscribe("lifecycle::dirty-enable", attach);
+  attach();
 }

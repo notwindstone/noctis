@@ -26,7 +26,9 @@ html.m2 {
   --m2-elevation-3: 0 10px 20px rgb(0 0 0 / 0.19), 0 6px 6px rgb(0 0 0 / 0.23);
   --m2-elevation-4: 0 14px 28px rgb(0 0 0 / 0.25), 0 10px 10px rgb(0 0 0 / 0.22);
   --m2-elevation-6: 0 19px 38px rgb(0 0 0 / 0.3), 0 15px 12px rgb(0 0 0 / 0.22);
-  --m2-elevation-8: 0 24px 38px 3px rgb(0 0 0 / 0.14), 0 9px 46px 8px rgb(0 0 0 / 0.12), 0 11px 15px -7px rgb(0 0 0 / 0.2);
+  --m2-elevation-8:
+    0 24px 38px 3px rgb(0 0 0 / 0.14), 0 9px 46px 8px rgb(0 0 0 / 0.12),
+    0 11px 15px -7px rgb(0 0 0 / 0.2);
   --nav-height: 56px !important;
   --mini-height: 64px !important;
   --md-sys-shape-xs: 2px !important;
@@ -41,15 +43,27 @@ html.m2 {
   --md-sys-elevation-4: var(--m2-elevation-6) !important;
   --md-sys-color-primary: var(--m2-primary) !important;
   --md-sys-color-on-primary: var(--m2-on-primary) !important;
-  --md-sys-color-primary-container: color-mix(in srgb, var(--m2-primary) 14%, var(--m2-card)) !important;
+  --md-sys-color-primary-container: color-mix(
+    in srgb,
+    var(--m2-primary) 14%,
+    var(--m2-card)
+  ) !important;
   --md-sys-color-on-primary-container: var(--m2-primary) !important;
   --md-sys-color-secondary: var(--m2-primary) !important;
   --md-sys-color-on-secondary: var(--m2-on-primary) !important;
-  --md-sys-color-secondary-container: color-mix(in srgb, var(--m2-primary) 12%, var(--m2-card)) !important;
+  --md-sys-color-secondary-container: color-mix(
+    in srgb,
+    var(--m2-primary) 12%,
+    var(--m2-card)
+  ) !important;
   --md-sys-color-on-secondary-container: var(--m2-primary) !important;
   --md-sys-color-tertiary: var(--m2-accent) !important;
   --md-sys-color-on-tertiary: var(--m2-on-accent) !important;
-  --md-sys-color-tertiary-container: color-mix(in srgb, var(--m2-accent) 16%, var(--m2-card)) !important;
+  --md-sys-color-tertiary-container: color-mix(
+    in srgb,
+    var(--m2-accent) 16%,
+    var(--m2-card)
+  ) !important;
   --md-sys-color-on-tertiary-container: var(--m2-accent) !important;
   --md-sys-color-error: var(--m2-error) !important;
   --md-sys-color-on-error: var(--m2-on-error) !important;
@@ -77,7 +91,7 @@ html.m2 {
   --md-sys-color-shadow: #000000 !important;
 }
 
-html.m2[data-theme='dark'] {
+html.m2[data-theme="dark"] {
   --m2-primary: var(--m2-palette-dark-primary, #7986cb);
   --m2-primary-dark: var(--m2-palette-dark-primary-dark, #5c6bc0);
   --m2-accent: var(--m2-palette-dark-accent, #ff4081);
@@ -111,7 +125,7 @@ html.m2,
 html.m2 body {
   background: var(--m2-surface);
   color: var(--m2-on-surface);
-  font-family: Roboto, 'Roboto Flex', 'Helvetica Neue', Arial, sans-serif;
+  font-family: Roboto, "Roboto Flex", "Helvetica Neue", Arial, sans-serif;
 }
 
 html.m2 ::selection {
@@ -317,7 +331,9 @@ html.m2 .bottom-nav {
   height: calc(56px + var(--safe-bottom));
   padding: 0 0 var(--safe-bottom);
   background: var(--m2-card);
-  box-shadow: 0 -1px 3px rgb(0 0 0 / 0.12), 0 -1px 2px rgb(0 0 0 / 0.24);
+  box-shadow:
+    0 -1px 3px rgb(0 0 0 / 0.12),
+    0 -1px 2px rgb(0 0 0 / 0.24);
 }
 
 html.m2 .bottom-nav-item {
@@ -327,7 +343,7 @@ html.m2 .bottom-nav-item {
   color: var(--m2-on-surface-variant);
 }
 
-html.m2 .bottom-nav-item[aria-current='page'] {
+html.m2 .bottom-nav-item[aria-current="page"] {
   color: var(--m2-primary);
 }
 
@@ -339,7 +355,7 @@ html.m2 .bottom-nav-indicator {
   color: inherit;
 }
 
-html.m2 .bottom-nav-item[aria-current='page'] .bottom-nav-indicator {
+html.m2 .bottom-nav-item[aria-current="page"] .bottom-nav-indicator {
   width: 24px;
   background: transparent;
   color: var(--m2-primary);
@@ -354,7 +370,9 @@ html.m2 .bottom-nav-label {
 html.m2 .icon-button {
   border-radius: 50%;
   color: var(--m2-on-surface-variant);
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 html.m2 .icon-button:active {
@@ -377,7 +395,10 @@ html.m2 .tonal-button {
   font-weight: 500;
   letter-spacing: 0.5px;
   text-transform: uppercase;
-  transition: background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
 }
 
 html.m2 .filled-button {
@@ -442,7 +463,7 @@ html.m2 .chip {
   text-transform: uppercase;
 }
 
-html.m2 .chip[aria-pressed='true'] {
+html.m2 .chip[aria-pressed="true"] {
   padding-left: 8px;
   border-color: transparent;
   background: color-mix(in srgb, var(--m2-primary) 12%, var(--m2-card));
@@ -858,7 +879,11 @@ html.m2 .player-backdrop {
 
 html.m2 .player-backdrop-tint {
   background:
-    radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--m2-primary) 22%, transparent), transparent 75%),
+    radial-gradient(
+      120% 70% at 50% 0%,
+      color-mix(in srgb, var(--m2-primary) 22%, transparent),
+      transparent 75%
+    ),
     var(--m2-surface);
 }
 
@@ -915,7 +940,9 @@ html.m2 .play-button.is-playing {
   background: var(--m2-accent);
   color: var(--m2-on-accent);
   box-shadow: var(--m2-elevation-3);
-  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 html.m2 .play-button:active {
@@ -1051,7 +1078,7 @@ html.m2 .choice-option:active {
   background: var(--m2-card-alt);
 }
 
-html.m2 .choice-option[aria-checked='true'] {
+html.m2 .choice-option[aria-checked="true"] {
   background: color-mix(in srgb, var(--m2-primary) 10%, transparent);
 }
 
@@ -1150,7 +1177,7 @@ html.m2.m2-ripple .mini-play::after,
 html.m2.m2-ripple .bottom-nav-item::after,
 html.m2.m2-ripple .home-top .search-bar::after,
 html.m2.m2-ripple .search-field::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -1158,7 +1185,9 @@ html.m2.m2-ripple .search-field::after {
   opacity: 0;
   pointer-events: none;
   transform: scale(0.2);
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
 }
 
 html.m2.m2-ripple .item-row-main:active::after,
@@ -1181,5 +1210,7 @@ html.m2.m2-ripple .home-top .search-bar:active::after,
 html.m2.m2-ripple .search-field:active::after {
   opacity: 0.14;
   transform: scale(1);
-  transition: opacity 0.08s ease, transform 0.08s ease;
+  transition:
+    opacity 0.08s ease,
+    transform 0.08s ease;
 }

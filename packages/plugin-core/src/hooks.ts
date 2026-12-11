@@ -16,58 +16,61 @@
  * breaks the host.
  */
 
-export type HookStatus = 'continue' | 'stop'
+export type HookStatus = "continue" | "stop";
 
 export interface HookResponse<T = unknown> {
-  status: HookStatus
-  response?: T
+  status: HookStatus;
+  response?: T;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type HookFunction = (value: any) => HookResponse | void | Promise<HookResponse | void>
+export type HookFunction = (value: any) => HookResponse | void | Promise<HookResponse | void>;
 
-export type HookTiming = 'before' | 'after'
+export type HookTiming = "before" | "after";
 
 export interface HookPoint {
-  before: HookFunction[]
-  after: HookFunction[]
+  before: HookFunction[];
+  after: HookFunction[];
 }
 
-export type HookOutcome<T> = { stopped: true; response: T } | { stopped: false }
+export type HookOutcome<T> = { stopped: true; response: T } | { stopped: false };
 
 export interface HookRegistry<Name extends string> {
-  readonly names: readonly Name[]
-  readonly points: Record<Name, HookPoint>
-  isHookName(name: string): name is Name
-  run<T>(name: Name, timing: HookTiming, value: unknown): Promise<HookOutcome<T>>
+  readonly names: readonly Name[];
+  readonly points: Record<Name, HookPoint>;
+  isHookName(name: string): name is Name;
+  run<T>(name: Name, timing: HookTiming, value: unknown): Promise<HookOutcome<T>>;
   /** Run `call` with the hooks around it. Without hooks it costs two length checks. */
-  wrap<I, T>(name: Name, input: I, call: (input: I) => Promise<T>): Promise<T>
+  wrap<I, T>(name: Name, input: I, call: (input: I) => Promise<T>): Promise<T>;
   /** Only the `before` hooks, for points that don't wrap a single call. */
-  runBefore<T>(name: Name, input: unknown): Promise<HookOutcome<T>>
+  runBefore<T>(name: Name, input: unknown): Promise<HookOutcome<T>>;
   /** Only the `after` hooks, without waiting for them. */
-  runAfter(name: Name, value: unknown): void
+  runAfter(name: Name, value: unknown): void;
 }
 
 export function createHookRegistry<Name extends string>(
   names: readonly Name[],
   onError: (name: Name, timing: HookTiming, error: unknown) => void,
 ): HookRegistry<Name> {
-  const points = Object.fromEntries(names.map((name): [Name, HookPoint] => [name, { before: [], after: [] }])) as Record<Name, HookPoint>
+  const points = Object.fromEntries(
+    names.map((name): [Name, HookPoint] => [name, { before: [], after: [] }]),
+  ) as Record<Name, HookPoint>;
 
   async function run<T>(name: Name, timing: HookTiming, value: unknown): Promise<HookOutcome<T>> {
     // Copy: a hook may (un)subscribe while the list runs.
-    const hooks = [...points[name][timing]]
+    const hooks = [...points[name][timing]];
     for (const hook of hooks) {
-      let result: HookResponse | void
+      let result: HookResponse | void;
       try {
-        result = await hook(value)
+        result = await hook(value);
       } catch (error) {
-        onError(name, timing, error)
-        continue
+        onError(name, timing, error);
+        continue;
       }
-      if (result && result.status === 'stop') return { stopped: true, response: result.response as T }
+      if (result && result.status === "stop")
+        return { stopped: true, response: result.response as T };
     }
-    return { stopped: false }
+    return { stopped: false };
   }
 
   return {
@@ -76,23 +79,25 @@ export function createHookRegistry<Name extends string>(
     isHookName: (name: string): name is Name => (names as readonly string[]).includes(name),
     run,
     async wrap<I, T>(name: Name, input: I, call: (input: I) => Promise<T>): Promise<T> {
-      const point = points[name]
+      const point = points[name];
       if (point.before.length > 0) {
-        const before = await run<T>(name, 'before', input)
-        if (before.stopped) return before.response
+        const before = await run<T>(name, "before", input);
+        if (before.stopped) return before.response;
       }
-      const result = await call(input)
+      const result = await call(input);
       if (point.after.length > 0) {
-        const after = await run<T>(name, 'after', result)
-        if (after.stopped) return after.response
+        const after = await run<T>(name, "after", result);
+        if (after.stopped) return after.response;
       }
-      return result
+      return result;
     },
     runBefore<T>(name: Name, input: unknown) {
-      return points[name].before.length > 0 ? run<T>(name, 'before', input) : Promise.resolve({ stopped: false } as HookOutcome<T>)
+      return points[name].before.length > 0
+        ? run<T>(name, "before", input)
+        : Promise.resolve({ stopped: false } as HookOutcome<T>);
     },
     runAfter(name: Name, value: unknown) {
-      if (points[name].after.length > 0) void run(name, 'after', value)
+      if (points[name].after.length > 0) void run(name, "after", value);
     },
-  }
+  };
 }

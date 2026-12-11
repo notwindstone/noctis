@@ -1,7 +1,7 @@
-import { hasNoctisPlugin, Noctis, type HapticType } from './native'
-import { hapticsEnabled } from './preferences'
+import { hasNoctisPlugin, Noctis, type HapticType } from "./native";
+import { hapticsEnabled } from "./preferences";
 
-export type { HapticType } from './native'
+export type { HapticType } from "./native";
 
 /**
  * Semantic haptics. On Android these map to the platform's HapticFeedbackConstants
@@ -27,22 +27,22 @@ const FALLBACK: Record<HapticType, number | number[]> = {
   thresholdOn: 10,
   thresholdOff: 5,
   gestureEnd: 8,
-}
+};
 
-export function haptic(type: HapticType = 'tap') {
-  if (!hapticsEnabled.value) return
+export function haptic(type: HapticType = "tap") {
+  if (!hapticsEnabled.value) return;
 
   if (hasNoctisPlugin) {
-    void Noctis.haptic({ type }).catch(() => {})
-    return
+    void Noctis.haptic({ type }).catch(() => {});
+    return;
   }
 
-  if (typeof navigator.vibrate === 'function') navigator.vibrate(FALLBACK[type])
+  if (typeof navigator.vibrate === "function") navigator.vibrate(FALLBACK[type]);
 }
 
 /** Ordinary button feedback. */
 export function tap() {
-  haptic('tap')
+  haptic("tap");
 }
 
 /**
@@ -50,15 +50,15 @@ export function tap() {
  * crosses in either direction, the way system gestures do.
  */
 export function thresholdTracker() {
-  let past = false
+  let past = false;
   return {
     update(isPast: boolean) {
-      if (isPast === past) return
-      past = isPast
-      haptic(isPast ? 'thresholdOn' : 'thresholdOff')
+      if (isPast === past) return;
+      past = isPast;
+      haptic(isPast ? "thresholdOn" : "thresholdOff");
     },
     reset() {
-      past = false
+      past = false;
     },
-  }
+  };
 }

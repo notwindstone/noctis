@@ -1,9 +1,9 @@
 /** The colours a theme's card in the picker is drawn with. */
 export interface ThemePreview {
-  background: string
-  surface: string
-  accent: string
-  text: string
+  background: string;
+  surface: string;
+  accent: string;
+  text: string;
 }
 
 /**
@@ -12,21 +12,21 @@ export interface ThemePreview {
  * call repeatedly and `remove` must undo everything `apply` did.
  */
 export interface Theme {
-  id: string
-  name: string
-  description?: string
-  preview: ThemePreview
+  id: string;
+  name: string;
+  description?: string;
+  preview: ThemePreview;
   /** A settings section of the theme's own; the picker links to it while the theme is on. */
-  section?: string
-  apply(): void | Promise<void>
-  remove(): void | Promise<void>
+  section?: string;
+  apply(): void | Promise<void>;
+  remove(): void | Promise<void>;
 }
 
 /** `Noctis.themes`, for plugins that declare `"dependencies": { "themes": "^1.0.0" }`. */
 export interface ThemesApi {
-  readonly list: readonly Theme[]
+  readonly list: readonly Theme[];
   /** Adds the theme, or replaces the one with its id. */
-  register(theme: Theme): void
+  register(theme: Theme): void;
   /** Takes it out of the list (and turns it off if it's on), keeping the user's choice for when it returns. */
-  unregister(id: string): void
+  unregister(id: string): void;
 }

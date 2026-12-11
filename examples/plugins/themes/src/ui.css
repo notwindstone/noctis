@@ -23,7 +23,7 @@
   outline-offset: -2px;
 }
 
-.themes-card[aria-pressed='true'] {
+.themes-card[aria-pressed="true"] {
   outline-color: var(--md-sys-color-primary);
 }
 

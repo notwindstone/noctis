@@ -1,22 +1,23 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { ICON_VIEWBOX, ICONS, type IconName } from '../icons'
+import { computed } from "vue";
+
+import { ICON_VIEWBOX, ICONS, type IconName } from "../icons";
 
 const props = withDefaults(
   defineProps<{
     /** A built-in Material Symbols name, or one added with registerIcon. */
-    name: IconName | string
-    size?: number
-    filled?: boolean
+    name: IconName | string;
+    size?: number;
+    filled?: boolean;
   }>(),
   { size: 24, filled: false },
-)
+);
 
 const path = computed(() => {
-  const icon = ICONS[props.name]
-  if (!icon) return ''
-  return props.filled ? icon.filled : icon.outlined
-})
+  const icon = ICONS[props.name];
+  if (!icon) return "";
+  return props.filled ? icon.filled : icon.outlined;
+});
 </script>
 
 <template>

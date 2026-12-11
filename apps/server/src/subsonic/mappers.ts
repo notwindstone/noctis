@@ -1,11 +1,11 @@
-import type { AlbumRow, ArtistRow, PlaylistRow, SongRow } from '../catalog/catalog'
+import type { AlbumRow, ArtistRow, PlaylistRow, SongRow } from "../catalog/catalog";
 
 /**
  * Catalog rows → OpenSubsonic objects (Child, AlbumID3, ArtistID3, Playlist). Every
  * item's coverArt is its own id; getCoverArt resolves it (song → album → artist).
  */
 
-const iso = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString() : undefined)
+const iso = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString() : undefined);
 
 export function songToChild(row: SongRow) {
   return {
@@ -34,15 +34,15 @@ export function songToChild(row: SongRow) {
     userRating: row.rating ?? undefined,
     albumId: row.album_id,
     artistId: row.artist_id,
-    type: 'music',
-    mediaType: 'song',
+    type: "music",
+    mediaType: "song",
     isVideo: false,
     // OpenSubsonic
     displayArtist: row.artist_name,
     artists: [{ id: row.artist_id, name: row.artist_name }],
     genres: row.genre ? [{ name: row.genre }] : [],
     moods: row.tags,
-  }
+  };
 }
 
 export function albumToID3(row: AlbumRow) {
@@ -64,12 +64,25 @@ export function albumToID3(row: AlbumRow) {
     displayArtist: row.artist_name,
     artists: [{ id: row.artist_id, name: row.artist_name }],
     genres: row.genre ? [{ name: row.genre }] : [],
-  }
+  };
 }
 
 /** For getAlbumList (the folder-based variant): an album as a directory Child. */
 export function albumToChild(row: AlbumRow) {
-  return { id: row.id, parent: row.artist_id, isDir: true, title: row.name, album: row.name, artist: row.artist_name, year: row.year ?? undefined, genre: row.genre ?? undefined, coverArt: row.id, starred: iso(row.starred), playCount: row.play_count, created: iso(row.created) }
+  return {
+    id: row.id,
+    parent: row.artist_id,
+    isDir: true,
+    title: row.name,
+    album: row.name,
+    artist: row.artist_name,
+    year: row.year ?? undefined,
+    genre: row.genre ?? undefined,
+    coverArt: row.id,
+    starred: iso(row.starred),
+    playCount: row.play_count,
+    created: iso(row.created),
+  };
 }
 
 export function artistToID3(row: ArtistRow) {
@@ -80,7 +93,7 @@ export function artistToID3(row: ArtistRow) {
     albumCount: row.album_count,
     starred: iso(row.starred),
     userRating: row.rating ?? undefined,
-  }
+  };
 }
 
 export function playlistToSubsonic(row: PlaylistRow) {
@@ -95,19 +108,22 @@ export function playlistToSubsonic(row: PlaylistRow) {
     created: iso(row.created),
     changed: iso(row.changed),
     coverArt: row.id,
-  }
+  };
 }
 
-const ignoredArticles = 'The El La Los Las Le Les'
+const ignoredArticles = "The El La Los Las Le Les";
 
 /** Artists grouped under their first letter, as getArtists/getIndexes return them. */
 export function indexArtists(rows: ArtistRow[]) {
-  const groups = new Map<string, ReturnType<typeof artistToID3>[]>()
+  const groups = new Map<string, ReturnType<typeof artistToID3>[]>();
   for (const row of rows) {
-    const first = row.sort_name.charAt(0).toUpperCase()
-    const letter = /[A-Z]/.test(first) ? first : '#'
-    if (!groups.has(letter)) groups.set(letter, [])
-    groups.get(letter)!.push(artistToID3(row))
+    const first = row.sort_name.charAt(0).toUpperCase();
+    const letter = /[A-Z]/.test(first) ? first : "#";
+    if (!groups.has(letter)) groups.set(letter, []);
+    groups.get(letter)!.push(artistToID3(row));
   }
-  return { ignoredArticles, index: [...groups.entries()].map(([name, artist]) => ({ name, artist })) }
+  return {
+    ignoredArticles,
+    index: [...groups.entries()].map(([name, artist]) => ({ name, artist })),
+  };
 }

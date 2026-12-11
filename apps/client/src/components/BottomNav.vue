@@ -1,27 +1,28 @@
 <script setup lang="ts">
-import { C } from '../plugins/components'
-import { computed } from 'vue'
-import { haptic } from '../haptics'
-import type { IconName } from '../icons'
-import { selectTab, tab, type TabId } from '../navigation'
-import { t } from '../i18n'
-import { playerExpansion } from '../ui'
+import { computed } from "vue";
+
+import { haptic } from "../haptics";
+import { t } from "../i18n";
+import type { IconName } from "../icons";
+import { selectTab, tab, type TabId } from "../navigation";
+import { C } from "../plugins/components";
+import { playerExpansion } from "../ui";
 
 const items: { id: TabId; label: string; icon: IconName }[] = [
-  { id: 'home', label: 'Home', icon: 'home' },
-  { id: 'library', label: 'Library', icon: 'library' },
-  { id: 'settings', label: 'Settings', icon: 'settings' },
-]
+  { id: "home", label: "Home", icon: "home" },
+  { id: "library", label: "Library", icon: "library" },
+  { id: "settings", label: "Settings", icon: "settings" },
+];
 
 /** The bar slides away as the player expands over it. */
 const style = computed(() => ({
   transform: `translate3d(0, ${playerExpansion.value * 100}%, 0)`,
-  visibility: playerExpansion.value > 0.999 ? ('hidden' as const) : undefined,
-}))
+  visibility: playerExpansion.value > 0.999 ? ("hidden" as const) : undefined,
+}));
 
 function select(id: TabId) {
-  haptic('tick')
-  void selectTab(id)
+  haptic("tick");
+  void selectTab(id);
 }
 </script>
 

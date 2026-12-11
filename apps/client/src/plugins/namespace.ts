@@ -1,37 +1,44 @@
-import * as Capacitor from '@capacitor/core'
-import * as TauriCore from '@tauri-apps/api/core'
-import * as TauriHttp from '@tauri-apps/plugin-http'
-import * as Vue from 'vue'
-import * as accounts from '../accounts'
-import * as analysis from '../analysis'
-import * as auth from '../auth'
-import * as back from '../back'
-import * as haptics from '../haptics'
-import * as i18n from '../i18n'
-import { registerIcon, ICONS } from '../icons'
-import * as library from '../library'
-import * as native from '../native'
-import * as navigation from '../navigation'
-import * as notifications from '../notifications'
-import * as offline from '../offline'
-import * as player from '../player'
-import * as matching from '../matching'
-import * as playFrom from '../playFrom'
-import * as local from '../local/library'
-import * as server from '../server'
-import * as preferences from '../preferences'
-import * as snackbar from '../snackbar'
-import * as storage from '../storage'
-import * as theme from '../theme'
-import * as tray from '../tray'
-import * as ui from '../ui'
-import * as http from '../http'
-import * as models from '../models'
-import * as api from '../services/api'
-import { activeService, activeServiceId, defineService, removeService, services } from '../services/registry'
-import * as session from '../services/session'
-import * as stream from '../services/stream'
-import * as thumbnails from '../thumbnails'
+import * as Capacitor from "@capacitor/core";
+import * as TauriCore from "@tauri-apps/api/core";
+import * as TauriHttp from "@tauri-apps/plugin-http";
+import * as Vue from "vue";
+
+import * as accounts from "../accounts";
+import * as analysis from "../analysis";
+import * as auth from "../auth";
+import * as back from "../back";
+import * as haptics from "../haptics";
+import * as http from "../http";
+import * as i18n from "../i18n";
+import { registerIcon, ICONS } from "../icons";
+import * as library from "../library";
+import * as local from "../local/library";
+import * as matching from "../matching";
+import * as models from "../models";
+import * as native from "../native";
+import * as navigation from "../navigation";
+import * as notifications from "../notifications";
+import * as offline from "../offline";
+import * as player from "../player";
+import * as playFrom from "../playFrom";
+import * as preferences from "../preferences";
+import * as server from "../server";
+import * as api from "../services/api";
+import {
+  activeService,
+  activeServiceId,
+  defineService,
+  removeService,
+  services,
+} from "../services/registry";
+import * as session from "../services/session";
+import * as stream from "../services/stream";
+import * as snackbar from "../snackbar";
+import * as storage from "../storage";
+import * as theme from "../theme";
+import * as thumbnails from "../thumbnails";
+import * as tray from "../tray";
+import * as ui from "../ui";
 import {
   ActionCollections,
   Actions,
@@ -41,12 +48,12 @@ import {
   resolveEntry,
   unregisterAction,
   visibleEntries,
-} from './actions'
-import { C, registerComponent, restoreComponent } from './components'
-import { HOOK_NAMES, hooks, withHooks } from './hooks'
-import { pluginLog, writeLog } from './log'
-import { PluginAPI } from './plugin-api'
-import { defineSection, group, removeSection, Rows, Sections } from './rows'
+} from "./actions";
+import { C, registerComponent, restoreComponent } from "./components";
+import { HOOK_NAMES, hooks, withHooks } from "./hooks";
+import { pluginLog, writeLog } from "./log";
+import { PluginAPI } from "./plugin-api";
+import { defineSection, group, removeSection, Rows, Sections } from "./rows";
 
 /**
  * `window.__NOCTIS__`: everything plugins can reach. Unrestricted plugins can of course
@@ -54,7 +61,7 @@ import { defineSection, group, removeSection, Rows, Sections } from './rows'
  */
 function build() {
   return {
-    version: '0.2.0',
+    version: "0.2.0",
     /**
      * The app's own Vue (so plugin components share its reactivity), Capacitor (so
      * native plugins like CapacitorHttp are the app's instances) and Tauri's API (desktop
@@ -141,24 +148,24 @@ function build() {
     },
 
     PluginAPI,
-  }
+  };
 }
 
-export type NoctisNamespace = ReturnType<typeof build>
+export type NoctisNamespace = ReturnType<typeof build>;
 
 declare global {
   interface Window {
-    __NOCTIS__: NoctisNamespace
+    __NOCTIS__: NoctisNamespace;
   }
 }
 
-let namespace: NoctisNamespace | null = null
+let namespace: NoctisNamespace | null = null;
 
 export function noctisNamespace(): NoctisNamespace {
-  namespace ??= build()
-  return namespace
+  namespace ??= build();
+  return namespace;
 }
 
 export function exposeNamespace() {
-  window.__NOCTIS__ = noctisNamespace()
+  window.__NOCTIS__ = noctisNamespace();
 }

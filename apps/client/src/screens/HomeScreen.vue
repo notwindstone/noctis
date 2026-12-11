@@ -1,62 +1,69 @@
 <script setup lang="ts">
-import { C } from '../plugins/components'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { describeError, useInfiniteScroll } from '../composables'
-import { haptic, tap } from '../haptics'
-import { history } from '../library'
-import { navigate, type Route } from '../navigation'
-import { downloads } from '../offline'
-import { readPageCache, writePageCache } from '../pageCache'
-import { usePullToRefresh } from '../pullToRefresh'
-import { notify } from '../snackbar'
-import { loadHome, loadMoreHome } from '../services/api'
-import { activeService, servicesReady } from '../services/registry'
-import { credentials } from '../subsonic/client'
-import { handshake, otherServerName, serverStatus, serverUrl } from '../server'
-import { account, onSessionChange, openAccountSettings, serviceName, signedIn } from '../services/session'
-import type { HomeResult, Section } from '../models'
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 
-defineProps<{ route: Route; screenKey: number; isRoot: boolean }>()
+import { describeError, useInfiniteScroll } from "../composables";
+import { haptic, tap } from "../haptics";
+import { history } from "../library";
+import type { HomeResult, Section } from "../models";
+import { navigate, type Route } from "../navigation";
+import { downloads } from "../offline";
+import { readPageCache, writePageCache } from "../pageCache";
+import { C } from "../plugins/components";
+import { usePullToRefresh } from "../pullToRefresh";
+import { handshake, otherServerName, serverStatus, serverUrl } from "../server";
+import { loadHome, loadMoreHome } from "../services/api";
+import { activeService, servicesReady } from "../services/registry";
+import {
+  account,
+  onSessionChange,
+  openAccountSettings,
+  serviceName,
+  signedIn,
+} from "../services/session";
+import { notify } from "../snackbar";
+import { credentials } from "../subsonic/client";
 
-const sections = ref<Section[]>([])
-const filters = ref<string[]>([])
-const selectedFilter = ref<string | null>(null)
-const loading = ref(true)
-const error = ref<string | null>(null)
-const hasMore = ref(false)
-const loadingMore = ref(false)
-const sentinel = ref<HTMLElement | null>(null)
-const root = ref<HTMLElement | null>(null)
+defineProps<{ route: Route; screenKey: number; isRoot: boolean }>();
+
+const sections = ref<Section[]>([]);
+const filters = ref<string[]>([]);
+const selectedFilter = ref<string | null>(null);
+const loading = ref(true);
+const error = ref<string | null>(null);
+const hasMore = ref(false);
+const loadingMore = ref(false);
+const sentinel = ref<HTMLElement | null>(null);
+const root = ref<HTMLElement | null>(null);
 
 /** On-device rows shown while signed out, where the service has nothing personal to offer. */
 const localSections = computed<Section[]>(() => {
-  if (signedIn.value || selectedFilter.value) return []
-  const rows: Section[] = []
+  if (signedIn.value || selectedFilter.value) return [];
+  const rows: Section[] = [];
   if (history.value.length > 0) {
     rows.push({
-      id: 'local-history',
-      title: 'Listen again',
-      strapline: 'On this device',
-      layout: 'carousel',
-      items: history.value.slice(0, 16).map((entry) => entry.song),
-    })
+      id: "local-history",
+      title: "Listen again",
+      strapline: "On this device",
+      layout: "carousel",
+      items: history.value.slice(0, 16).map(entry => entry.song),
+    });
   }
   if (downloads.value.length > 0) {
     rows.push({
-      id: 'local-downloads',
-      title: 'Your downloads',
-      layout: 'carousel',
-      items: downloads.value.slice(0, 16).map((entry) => entry.song),
-    })
+      id: "local-downloads",
+      title: "Your downloads",
+      layout: "carousel",
+      items: downloads.value.slice(0, 16).map(entry => entry.song),
+    });
   }
-  return rows
-})
+  return rows;
+});
 
 function apply(result: HomeResult) {
-  sections.value = result.sections
-  filters.value = result.filters
-  selectedFilter.value = result.selectedFilter
-  hasMore.value = result.hasMore
+  sections.value = result.sections;
+  filters.value = result.filters;
+  selectedFilter.value = result.selectedFilter;
+  hasMore.value = result.hasMore;
 }
 
 /**
@@ -64,90 +71,102 @@ function apply(result: HomeResult) {
  * and reports failures as a snackbar instead of replacing the page with an error.
  */
 async function load(filter: string | null = selectedFilter.value, quiet = false) {
-  if (!quiet) loading.value = true
-  error.value = null
+  if (!quiet) loading.value = true;
+  error.value = null;
   try {
-    const result = await loadHome(filter)
-    apply(result)
-    writePageCache<HomeResult>('home', result)
+    const result = await loadHome(filter);
+    apply(result);
+    writePageCache<HomeResult>("home", result);
   } catch (error_) {
-    if (quiet && sections.value.length > 0) notify(`Couldn't refresh: ${describeError(error_)}`)
-    else error.value = describeError(error_)
+    if (quiet && sections.value.length > 0) notify(`Couldn't refresh: ${describeError(error_)}`);
+    else error.value = describeError(error_);
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
 /** Resolves to whether it added rows, so the scroll observer looks again if the page still isn't full. */
 async function loadMore(): Promise<boolean> {
-  if (!hasMore.value || loading.value || loadingMore.value) return false
-  loadingMore.value = true
+  if (!hasMore.value || loading.value || loadingMore.value) return false;
+  loadingMore.value = true;
   try {
-    const result = await loadMoreHome(selectedFilter.value)
-    sections.value = [...sections.value, ...result.sections]
-    hasMore.value = result.hasMore
-    return result.sections.length > 0 || result.hasMore
+    const result = await loadMoreHome(selectedFilter.value);
+    sections.value = [...sections.value, ...result.sections];
+    hasMore.value = result.hasMore;
+    return result.sections.length > 0 || result.hasMore;
   } catch (error_) {
-    // Keep `hasMore`: the next time the end comes into view it tries again, instead of the feed stopping for good.
-    notify(`Couldn't load more: ${describeError(error_)}`)
-    return false
+    // Keep `hasMore` so the next view of the end tries again.
+    notify(`Couldn't load more: ${describeError(error_)}`);
+    return false;
   } finally {
-    loadingMore.value = false
+    loadingMore.value = false;
   }
 }
 
 function selectFilter(filter: string) {
-  haptic('tick')
-  const next = selectedFilter.value === filter ? null : filter
-  selectedFilter.value = next
-  void load(next)
+  haptic("tick");
+  const next = selectedFilter.value === filter ? null : filter;
+  selectedFilter.value = next;
+  void load(next);
 }
 
 /** No plugin provides a service yet: a fresh install, not a failure. */
-const noService = computed(() => error.value !== null && !activeService.value)
+const noService = computed(() => error.value !== null && !activeService.value);
 
 /** Connected to a server (e.g. the one this web client came from) but not signed in. */
-const needsSignIn = computed(() => noService.value && Boolean(serverUrl.value) && (serverStatus.value === 'connected' || serverStatus.value === 'needs-plugins') && !credentials.value)
-const serverName = computed(() => handshake.value?.server.name ?? (otherServerName.value || serverUrl.value.replace(/^https?:\/\//, '')))
+const needsSignIn = computed(
+  () =>
+    noService.value &&
+    Boolean(serverUrl.value) &&
+    (serverStatus.value === "connected" || serverStatus.value === "needs-plugins") &&
+    !credentials.value,
+);
+const serverName = computed(
+  () =>
+    handshake.value?.server.name ??
+    (otherServerName.value || serverUrl.value.replace(/^https?:\/\//, "")),
+);
 
 function openServer() {
-  tap()
-  void navigate({ name: 'settings-page', page: 'server' })
+  tap();
+  void navigate({ name: "settings-page", page: "server" });
 }
 
 function openPlugins() {
-  tap()
-  void navigate({ name: 'settings-page', page: 'plugins' })
+  tap();
+  void navigate({ name: "settings-page", page: "plugins" });
 }
 
 function openAccount() {
-  tap()
-  openAccountSettings()
+  tap();
+  openAccountSettings();
 }
 
-const { pull, dragging, refreshing } = usePullToRefresh(root, () => load(selectedFilter.value, true))
+const { pull, dragging, refreshing } = usePullToRefresh(root, () =>
+  load(selectedFilter.value, true),
+);
 
-const { recheck } = useInfiniteScroll(sentinel, loadMore)
+const { recheck } = useInfiniteScroll(sentinel, loadMore);
 
 // A page that was skipped while loading (the first fetch, a cached feed) still needs its rows.
-watch(loading, (isLoading) => {
-  if (!isLoading) void nextTick(recheck)
-})
+watch(loading, isLoading => {
+  if (!isLoading) void nextTick(recheck);
+});
 
 // Open straight into the last fetched feed; only fetch when there's nothing cached.
 onMounted(async () => {
-  await servicesReady()
-  const cached = readPageCache<HomeResult>('home')
+  await servicesReady();
+  const cached = readPageCache<HomeResult>("home");
   if (cached) {
-    apply(cached)
-    loading.value = false
+    apply(cached);
+    loading.value = false;
   } else {
-    void load()
+    void load();
   }
-})
+});
 
 // Different service, account, language or region: the cached feed no longer applies.
-onSessionChange(() => void load(null))
+onSessionChange(() => void load(null));
 </script>
 
 <template>
@@ -157,10 +176,16 @@ onSessionChange(() => void load(null))
       <button class="search-bar" type="button" @click="navigate({ name: 'search' })">
         <C.MIcon name="search" />
         <!-- The same words as the search field it opens. -->
-        <span>{{ serviceName ? `Search ${serviceName}` : 'Search songs, albums, artists' }}</span>
+        <span>{{ serviceName ? `Search ${serviceName}` : "Search songs, albums, artists" }}</span>
       </button>
       <button class="avatar-button" type="button" aria-label="Account" @click="openAccount">
-        <C.Thumb v-if="account?.photo" :src="account.photo" :size="36" shape="circle" icon="account" />
+        <C.Thumb
+          v-if="account?.photo"
+          :src="account.photo"
+          :size="36"
+          shape="circle"
+          icon="account"
+        />
         <C.MIcon v-else name="account" :size="28" />
       </button>
     </header>

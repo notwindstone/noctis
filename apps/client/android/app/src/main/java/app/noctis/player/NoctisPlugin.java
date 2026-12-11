@@ -148,9 +148,6 @@ public class NoctisPlugin extends Plugin {
         });
     }
 
-    /* ------------------------------------------------------------------ *
-     * Haptics
-     * ------------------------------------------------------------------ */
 
     /**
      * Semantic haptics mapped to HapticFeedbackConstants, with fallbacks for older
@@ -197,9 +194,6 @@ public class NoctisPlugin extends Plugin {
         }
     }
 
-    /* ------------------------------------------------------------------ *
-     * Media session (lock screen and notification controls)
-     * ------------------------------------------------------------------ */
 
     private MediaSessionCompat mediaSession;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -366,9 +360,6 @@ public class NoctisPlugin extends Plugin {
         PlaybackService.show(getContext(), buildNotification(session, title, artist, playing));
     }
 
-    /* ------------------------------------------------------------------ *
-     * Wake locks
-     * ------------------------------------------------------------------ */
 
     /** How long a "play" from the lock screen keeps the phone awake before the web layer takes over. */
     private static final long RESUME_AWAKE_MS = 60_000;
@@ -471,9 +462,6 @@ public class NoctisPlugin extends Plugin {
         return builder.build();
     }
 
-    /* ------------------------------------------------------------------ *
-     * System colours and sign-in
-     * ------------------------------------------------------------------ */
 
     @PluginMethod
     public void getSystemColors(PluginCall call) {
@@ -490,7 +478,6 @@ public class NoctisPlugin extends Plugin {
         return String.format("#%06X", 0xFFFFFF & color);
     }
 
-    /* ---------------- Local music ---------------- */
 
     private final ExecutorService musicScanner = Executors.newSingleThreadExecutor();
 
@@ -631,7 +618,6 @@ public class NoctisPlugin extends Plugin {
         call.resolve();
     }
 
-    /* ---------------- Opened files ---------------- */
 
     /** Plugin archives are a few MB at most; anything far bigger isn't one. */
     private static final int MAX_OPENED_BYTES = 32 * 1024 * 1024;
@@ -832,7 +818,6 @@ public class NoctisPlugin extends Plugin {
         });
     }
 
-    /* ---------------- Notifications ---------------- */
 
     static final String EXTRA_NOTIFICATION = "app.noctis.player.NOTIFICATION";
     private static final String CHANNEL_GENERAL = "noctis_general";

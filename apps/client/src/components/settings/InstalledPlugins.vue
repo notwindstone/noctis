@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { C } from '../../plugins/components'
-import { installedPlugins, isEnabled, type InstalledPlugin } from '../../plugins/store'
-import PluginIcon from './PluginIcon.vue'
+import { C } from "../../plugins/components";
+import { installedPlugins, isEnabled, type InstalledPlugin } from "../../plugins/store";
+import PluginIcon from "./PluginIcon.vue";
 
 /**
  * Settings → Plugins → Installed. Besides opening a plugin, each row has a switch and a
@@ -10,19 +10,21 @@ import PluginIcon from './PluginIcon.vue'
  * passed in because they live next to the confirmation dialogs.
  */
 defineProps<{
-  icon(plugin: InstalledPlugin): string
-  description(plugin: InstalledPlugin): string
-  open(plugin: InstalledPlugin): void
-  toggle(plugin: InstalledPlugin, value: boolean): void
-  remove(plugin: InstalledPlugin): void
-}>()
+  icon(plugin: InstalledPlugin): string;
+  description(plugin: InstalledPlugin): string;
+  open(plugin: InstalledPlugin): void;
+  toggle(plugin: InstalledPlugin, value: boolean): void;
+  remove(plugin: InstalledPlugin): void;
+}>();
 </script>
 
 <template>
   <div v-if="installedPlugins.length > 0" class="settings-group">
     <div v-for="plugin in installedPlugins" :key="plugin.id" class="installed-plugin">
       <button class="settings-row installed-plugin-open" type="button" @click="open(plugin)">
-        <span class="settings-row-icon"><PluginIcon :logo="plugin.metadata.logo" :icon="icon(plugin)" :size="40" /></span>
+        <span class="settings-row-icon"
+          ><PluginIcon :logo="plugin.metadata.logo" :icon="icon(plugin)" :size="40"
+        /></span>
         <span class="settings-row-text">
           <span class="type-body-large">{{ plugin.metadata.name }}</span>
           <span class="type-body-medium muted">{{ description(plugin) }}</span>
@@ -39,7 +41,12 @@ defineProps<{
       >
         <span><C.MIcon v-if="isEnabled(plugin)" name="check" :size="16" /></span>
       </button>
-      <button class="icon-button installed-plugin-remove" type="button" :aria-label="`Remove ${plugin.metadata.name}`" @click="remove(plugin)">
+      <button
+        class="icon-button installed-plugin-remove"
+        type="button"
+        :aria-label="`Remove ${plugin.metadata.name}`"
+        @click="remove(plugin)"
+      >
         <C.MIcon name="delete" />
       </button>
     </div>

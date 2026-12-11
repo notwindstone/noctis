@@ -30,9 +30,7 @@
         "enable": true,
         "scope": {
           "requireLiteralLeadingDot": false,
-          "allow": [
-            "**/*"
-          ]
+          "allow": ["**/*"]
         }
       }
     }
@@ -80,9 +78,7 @@
     },
     "fileAssociations": [
       {
-        "ext": [
-          "noctis"
-        ],
+        "ext": ["noctis"],
         "name": "Noctis plugin",
         "description": "A Noctis plugin archive",
         "mimeType": "application/zip",

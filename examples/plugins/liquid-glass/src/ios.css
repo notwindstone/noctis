@@ -1,12 +1,7 @@
-/* ------------------------------------------------------------------ *
- * Liquid Glass: iOS look for Noctis. Everything is scoped to html.lg-ios,
- * which the plugin adds while it's on.
- * ------------------------------------------------------------------ */
-
 /* Colour roles. The app's CSS is written against Material roles; pointing them at
    Apple's system colours restyles every screen at once. `!important` because the app
    writes its generated scheme inline on <html>. */
-html.lg-ios[data-theme='dark'] {
+html.lg-ios[data-theme="dark"] {
   --ios-accent: var(--ios-accent-dark, #fa2d48);
   --ios-bg: #000000;
   --ios-grouped-bg: #000000;
@@ -33,7 +28,7 @@ html.lg-ios[data-theme='dark'] {
   --md-sys-color-inverse-on-surface: #000000 !important;
 }
 
-html.lg-ios[data-theme='light'] {
+html.lg-ios[data-theme="light"] {
   --ios-accent: var(--ios-accent-light, #fa233b);
   --ios-bg: #ffffff;
   --ios-grouped-bg: #f2f2f7;
@@ -63,7 +58,11 @@ html.lg-ios[data-theme='light'] {
 html.lg-ios {
   --md-sys-color-primary: var(--ios-accent) !important;
   --md-sys-color-on-primary: #ffffff !important;
-  --md-sys-color-primary-container: color-mix(in srgb, var(--ios-accent) 22%, var(--ios-cell)) !important;
+  --md-sys-color-primary-container: color-mix(
+    in srgb,
+    var(--ios-accent) 22%,
+    var(--ios-cell)
+  ) !important;
   --md-sys-color-on-primary-container: var(--ios-accent) !important;
   --md-sys-color-secondary: var(--ios-secondary-label) !important;
   --md-sys-color-secondary-container: var(--ios-fill) !important;
@@ -85,7 +84,9 @@ html.lg-ios {
 /* Typography: San Francisco where it exists, the closest system face elsewhere, with
    SF's tighter tracking on large text. */
 html.lg-ios body {
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, 'Roboto Flex', Roboto, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, "Roboto Flex", Roboto,
+    sans-serif;
   letter-spacing: -0.2px;
   -webkit-font-smoothing: antialiased;
 }
@@ -116,15 +117,17 @@ html.lg-ios {
   --screen-motion: fade-through;
 }
 
-/* ---------------- Wallpaper ---------------- */
-
 .lg-wall {
   position: fixed;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   background:
-    radial-gradient(55% 60% at 12% 8%, color-mix(in srgb, var(--ios-accent) 70%, transparent), transparent 70%),
+    radial-gradient(
+      55% 60% at 12% 8%,
+      color-mix(in srgb, var(--ios-accent) 70%, transparent),
+      transparent 70%
+    ),
     radial-gradient(60% 65% at 92% 18%, rgb(88 86 214 / 0.75), transparent 72%),
     radial-gradient(70% 70% at 70% 100%, rgb(0 150 170 / 0.6), transparent 72%),
     var(--ios-wall-base);
@@ -146,18 +149,18 @@ html.lg-ios {
 
 /* Keeps text readable whatever the artwork is. */
 .lg-wall::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   background: var(--ios-wall-dim);
 }
 
-html.lg-ios[data-theme='dark'] {
+html.lg-ios[data-theme="dark"] {
   --ios-wall-base: #0a0a12;
   --ios-wall-dim: rgb(0 0 0 / 0.56);
 }
 
-html.lg-ios[data-theme='light'] {
+html.lg-ios[data-theme="light"] {
   --ios-wall-base: #eef0f7;
   --ios-wall-dim: rgb(255 255 255 / 0.62);
 }
@@ -173,28 +176,28 @@ html.lg-ios.lg-has-wall .screen-layer:has(.settings-group) {
   background: transparent;
 }
 
-html.lg-ios.lg-has-wall[data-theme='dark'] {
+html.lg-ios.lg-has-wall[data-theme="dark"] {
   background: #0a0a12;
   --ios-cell: rgb(255 255 255 / 0.08);
   --ios-cell-pressed: rgb(255 255 255 / 0.14);
 }
 
-html.lg-ios.lg-has-wall[data-theme='light'] {
+html.lg-ios.lg-has-wall[data-theme="light"] {
   background: #eef0f7;
   --ios-cell: rgb(255 255 255 / 0.55);
   --ios-cell-pressed: rgb(255 255 255 / 0.8);
 }
 
-html.lg-ios.lg-has-wall[data-theme='dark'],
-html.lg-ios.lg-has-wall[data-theme='dark'] [style*='--md-sys-color-surface'] {
+html.lg-ios.lg-has-wall[data-theme="dark"],
+html.lg-ios.lg-has-wall[data-theme="dark"] [style*="--md-sys-color-surface"] {
   --md-sys-color-surface-container-low: rgb(255 255 255 / 0.05) !important;
   --md-sys-color-surface-container: rgb(255 255 255 / 0.08) !important;
   --md-sys-color-surface-container-high: rgb(255 255 255 / 0.12) !important;
   --md-sys-color-surface-container-highest: rgb(255 255 255 / 0.17) !important;
 }
 
-html.lg-ios.lg-has-wall[data-theme='light'],
-html.lg-ios.lg-has-wall[data-theme='light'] [style*='--md-sys-color-surface'] {
+html.lg-ios.lg-has-wall[data-theme="light"],
+html.lg-ios.lg-has-wall[data-theme="light"] [style*="--md-sys-color-surface"] {
   --md-sys-color-surface-container-low: rgb(255 255 255 / 0.4) !important;
   --md-sys-color-surface-container: rgb(255 255 255 / 0.55) !important;
   --md-sys-color-surface-container-high: rgb(255 255 255 / 0.7) !important;
@@ -267,7 +270,7 @@ html.lg-ios.lg-has-wall.lg-see-through .lg-wall {
 
 /* The Mac's Liquid Glass slider (--lg-glass-t, index.ts): 0 clear, 1 tinted. Panels and
    cards follow it along with the glass, so the whole app reads as one material. */
-html.lg-ios.lg-system-glass[data-theme='dark'] {
+html.lg-ios.lg-system-glass[data-theme="dark"] {
   --ios-hud: rgb(32 32 36 / calc(0.32 + 0.56 * var(--lg-glass-t)));
   --ios-chrome: rgb(22 22 24 / calc(0.3 + 0.6 * var(--lg-glass-t)));
   --ios-cell: rgb(255 255 255 / calc(0.04 + 0.1 * var(--lg-glass-t)));
@@ -275,7 +278,7 @@ html.lg-ios.lg-system-glass[data-theme='dark'] {
   --lg-glass-fill: rgb(255 255 255 / calc(0.05 + 0.13 * var(--lg-glass-t)));
 }
 
-html.lg-ios.lg-system-glass[data-theme='light'] {
+html.lg-ios.lg-system-glass[data-theme="light"] {
   --ios-hud: rgb(246 246 250 / calc(0.36 + 0.54 * var(--lg-glass-t)));
   --ios-chrome: rgb(249 249 249 / calc(0.34 + 0.56 * var(--lg-glass-t)));
   --ios-cell: rgb(255 255 255 / calc(0.3 + 0.5 * var(--lg-glass-t)));
@@ -293,12 +296,12 @@ html.lg-ios.lg-system-glass .liquid-glass:not(.lg-tab-pill) > .liquid-glass-tint
 
 /* The system's "Reduce transparency". index.ts drops the wallpaper; these are the rest. */
 @media (prefers-reduced-transparency: reduce) {
-  html.lg-ios[data-theme='dark'] {
+  html.lg-ios[data-theme="dark"] {
     --ios-hud: #2c2c2e;
     --ios-chrome: #1c1c1e;
   }
 
-  html.lg-ios[data-theme='light'] {
+  html.lg-ios[data-theme="light"] {
     --ios-hud: #f2f2f7;
     --ios-chrome: #f9f9f9;
   }
@@ -309,8 +312,6 @@ html.lg-ios.lg-system-glass .liquid-glass:not(.lg-tab-pill) > .liquid-glass-tint
     background: var(--ios-hud);
   }
 }
-
-/* ---------------- Glass ---------------- */
 
 /* The library turns lensing off on touch screens; the Refraction setting turns it back on. */
 html.lg-ios.lg-refract .liquid-glass {
@@ -580,8 +581,6 @@ html.lg-ios .lg-mini-glass {
   }
 }
 
-/* ---------------- Player ---------------- */
-
 /* Collapsed, the frame is see-through so the glass underneath shows; its tint (whose
    opacity follows the expansion) becomes the full player's background. */
 html.lg-ios .player-backdrop {
@@ -590,7 +589,11 @@ html.lg-ios .player-backdrop {
 
 html.lg-ios .player-backdrop-tint {
   background:
-    radial-gradient(130% 80% at 50% 0%, color-mix(in oklab, var(--md-sys-color-primary-container) 85%, transparent), transparent 80%),
+    radial-gradient(
+      130% 80% at 50% 0%,
+      color-mix(in oklab, var(--md-sys-color-primary-container) 85%, transparent),
+      transparent 80%
+    ),
     var(--ios-grouped-bg);
 }
 
@@ -668,8 +671,6 @@ html.lg-ios .seek-handle {
   display: none;
 }
 
-/* ---------------- Top bars ---------------- */
-
 html.lg-ios .top-bar.is-scrolled,
 html.lg-ios .home-top {
   background: var(--ios-chrome);
@@ -742,17 +743,24 @@ html.lg-ios .screen-layer:has(.search-screen):not(.is-gesture-top):not(.is-gestu
 /* Between Home and search it's a swap, with no moment where the two show together: the
    back arrow and the search icon sit in the same spot and would draw over each other. */
 html.lg-ios .screen-layer.is-current:not(.is-leaving):has(.search-screen),
-html.lg-ios .screen-layer.is-entering:has(.home-top):has(~ .screen-layer.is-leaving .search-screen) {
+html.lg-ios
+  .screen-layer.is-entering:has(.home-top):has(~ .screen-layer.is-leaving .search-screen) {
   opacity: 1 !important;
 }
 
 html.lg-ios .screen-layer.is-leaving:has(.search-screen),
-html.lg-ios .screen-layer:has(.home-top):not(.is-current):not(.is-entering):not(.is-gesture-below):has(~ .screen-layer.is-current .search-screen) {
+html.lg-ios
+  .screen-layer:has(.home-top):not(.is-current):not(.is-entering):not(.is-gesture-below):has(
+    ~ .screen-layer.is-current .search-screen
+  ) {
   opacity: 0 !important;
 }
 
 /* Below the bar, whichever screen arrives fades in. */
-html.lg-ios .screen-layer.is-entering:has(.home-top):has(~ .screen-layer.is-leaving .search-screen) .screen > :not(.home-top) {
+html.lg-ios
+  .screen-layer.is-entering:has(.home-top):has(~ .screen-layer.is-leaving .search-screen)
+  .screen
+  > :not(.home-top) {
   animation: lg-search-in 0.18s ease;
 }
 
@@ -770,8 +778,6 @@ html.lg-ios .avatar-button {
   color: var(--ios-accent);
 }
 
-/* ---------------- Chips and buttons ---------------- */
-
 html.lg-ios .chip {
   height: 32px;
   border: 0;
@@ -782,7 +788,7 @@ html.lg-ios .chip {
   font-weight: 500;
 }
 
-html.lg-ios .chip[aria-pressed='true'],
+html.lg-ios .chip[aria-pressed="true"],
 html.lg-ios .chip.is-selected {
   background: var(--ios-label);
   color: var(--ios-bg);
@@ -811,8 +817,6 @@ html.lg-ios .text-button {
 html.lg-ios .icon-button:active:not(:disabled) {
   background: var(--ios-fill);
 }
-
-/* ---------------- Lists ---------------- */
 
 html.lg-ios .thumb-rounded {
   border-radius: 8px;
@@ -853,7 +857,7 @@ html.lg-ios .settings-row {
 
 html.lg-ios .settings-group > * + * .settings-row::before,
 html.lg-ios .settings-group > .settings-row + .settings-row::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   right: 0;
@@ -875,13 +879,27 @@ html.lg-ios .settings-row-icon {
 }
 
 /* A different system colour per row, cycling, as in the Settings app. */
-html.lg-ios .settings-group > :nth-child(8n + 2) .settings-row-icon { background: #8e8e93; }
-html.lg-ios .settings-group > :nth-child(8n + 3) .settings-row-icon { background: #ff2d55; }
-html.lg-ios .settings-group > :nth-child(8n + 4) .settings-row-icon { background: #007aff; }
-html.lg-ios .settings-group > :nth-child(8n + 5) .settings-row-icon { background: #34c759; }
-html.lg-ios .settings-group > :nth-child(8n + 6) .settings-row-icon { background: #ff9500; }
-html.lg-ios .settings-group > :nth-child(8n + 7) .settings-row-icon { background: #5856d6; }
-html.lg-ios .settings-group > :nth-child(8n + 8) .settings-row-icon { background: #00c7be; }
+html.lg-ios .settings-group > :nth-child(8n + 2) .settings-row-icon {
+  background: #8e8e93;
+}
+html.lg-ios .settings-group > :nth-child(8n + 3) .settings-row-icon {
+  background: #ff2d55;
+}
+html.lg-ios .settings-group > :nth-child(8n + 4) .settings-row-icon {
+  background: #007aff;
+}
+html.lg-ios .settings-group > :nth-child(8n + 5) .settings-row-icon {
+  background: #34c759;
+}
+html.lg-ios .settings-group > :nth-child(8n + 6) .settings-row-icon {
+  background: #ff9500;
+}
+html.lg-ios .settings-group > :nth-child(8n + 7) .settings-row-icon {
+  background: #5856d6;
+}
+html.lg-ios .settings-group > :nth-child(8n + 8) .settings-row-icon {
+  background: #00c7be;
+}
 
 html.lg-ios .settings-row-icon .m-icon {
   width: 20px;
@@ -979,8 +997,6 @@ html.lg-ios .switch.is-on > span {
   height: 27px;
   background: #ffffff;
 }
-
-/* ---------------- Sheets, alerts, snackbars, menus ---------------- */
 
 /* Apple's HUD material: whatever floats over the app is one translucent panel, with a
    hairline rim instead of an outline and a long soft shadow to lift it off the page. */

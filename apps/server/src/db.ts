@@ -1,4 +1,4 @@
-import { SQL } from 'bun'
+import { SQL } from "bun";
 
 /**
  * PostgreSQL: the music catalog, users and groups, play queues and bookmarks, and plugin
@@ -147,19 +147,20 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, song_id)
   );
   `,
-]
+];
 
-export type Database = SQL
+export type Database = SQL;
 
 export async function openDatabase(url: string): Promise<Database> {
-  const sql = new SQL(url, { max: 20 })
-  await sql`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied BIGINT NOT NULL)`
-  const [{ version }] = await sql`SELECT COALESCE(MAX(version), 0)::int AS version FROM schema_migrations`
+  const sql = new SQL(url, { max: 20 });
+  await sql`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied BIGINT NOT NULL)`;
+  const [{ version }] =
+    await sql`SELECT COALESCE(MAX(version), 0)::int AS version FROM schema_migrations`;
   for (let i = version; i < MIGRATIONS.length; i++) {
-    await sql.begin(async (tx) => {
-      await tx.unsafe(MIGRATIONS[i])
-      await tx`INSERT INTO schema_migrations (version, applied) VALUES (${i + 1}, ${Date.now()})`
-    })
+    await sql.begin(async tx => {
+      await tx.unsafe(MIGRATIONS[i]);
+      await tx`INSERT INTO schema_migrations (version, applied) VALUES (${i + 1}, ${Date.now()})`;
+    });
   }
-  return sql
+  return sql;
 }

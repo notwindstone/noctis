@@ -1,145 +1,155 @@
 <script setup lang="ts">
-import { C } from '../plugins/components'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { describeError, useInfiniteScroll } from '../composables'
-import { haptic, tap } from '../haptics'
-import { useItemDelegation } from '../itemActions'
-import { recordSearch, removeSearch, searchHistory } from '../library'
-import { goBack, type Route } from '../navigation'
-import type { SearchResult, SearchType, Suggestions } from '../models'
-import { search, searchFilters, searchMore, searchSuggestions } from '../services/api'
-import { serviceName } from '../services/session'
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 
-const props = defineProps<{ route: Route; screenKey: number; isRoot: boolean }>()
+import { describeError, useInfiniteScroll } from "../composables";
+import { haptic, tap } from "../haptics";
+import { useItemDelegation } from "../itemActions";
+import { recordSearch, removeSearch, searchHistory } from "../library";
+import type { SearchResult, SearchType, Suggestions } from "../models";
+import { goBack, type Route } from "../navigation";
+import { C } from "../plugins/components";
+import { search, searchFilters, searchMore, searchSuggestions } from "../services/api";
+import { serviceName } from "../services/session";
+
+const props = defineProps<{ route: Route; screenKey: number; isRoot: boolean }>();
 
 /** "All" plus the active service's filters. */
-const filters = computed(() => searchFilters())
+const filters = computed(() => searchFilters());
 
-const input = ref<HTMLInputElement | null>(null)
-const sentinel = ref<HTMLElement | null>(null)
-const query = ref(props.route.name === 'search' ? (props.route.query ?? '') : '')
-const submitted = ref('')
-const filter = ref<SearchType>('all')
-const editing = ref(true)
+const input = ref<HTMLInputElement | null>(null);
+const sentinel = ref<HTMLElement | null>(null);
+const query = ref(props.route.name === "search" ? (props.route.query ?? "") : "");
+const submitted = ref("");
+const filter = ref<SearchType>("all");
+const editing = ref(true);
 
-const suggestions = ref<Suggestions>({ queries: [], items: [] })
-const result = ref<SearchResult | null>(null)
-const loading = ref(false)
-const loadingMore = ref(false)
-const error = ref<string | null>(null)
+const suggestions = ref<Suggestions>({ queries: [], items: [] });
+const result = ref<SearchResult | null>(null);
+const loading = ref(false);
+const loadingMore = ref(false);
+const error = ref<string | null>(null);
 
 const historyMatches = computed(() => {
-  const needle = query.value.trim().toLowerCase()
-  return searchHistory.value.filter((item) => !needle || item.toLowerCase().includes(needle)).slice(0, needle ? 3 : 12)
-})
+  const needle = query.value.trim().toLowerCase();
+  return searchHistory.value
+    .filter(item => !needle || item.toLowerCase().includes(needle))
+    .slice(0, needle ? 3 : 12);
+});
 
 /* One delegated handler per list (see src/itemActions.ts). */
-const suggestionActions = useItemDelegation(() => ({ items: suggestions.value.items, play: 'radio' }))
+const suggestionActions = useItemDelegation(() => ({
+  items: suggestions.value.items,
+  play: "radio",
+}));
 
 /** "All" results are several sections; index them as one flat list. */
-const flatResults = computed(() => result.value?.sections.flatMap((section) => section.items) ?? [])
+const flatResults = computed(() => result.value?.sections.flatMap(section => section.items) ?? []);
 const sectionOffsets = computed(() => {
-  let offset = 0
-  return (result.value?.sections ?? []).map((section) => {
-    const start = offset
-    offset += section.items.length
-    return start
-  })
-})
+  let offset = 0;
+  return (result.value?.sections ?? []).map(section => {
+    const start = offset;
+    offset += section.items.length;
+    return start;
+  });
+});
 
 // Mixed results start a radio; a filtered list plays as a list, like a playlist.
 const resultActions = useItemDelegation(() =>
-  filter.value === 'all'
-    ? { items: flatResults.value, play: 'radio' }
-    : { items: result.value?.items ?? [], play: 'list', title: `Search • ${submitted.value}` },
-)
+  filter.value === "all"
+    ? { items: flatResults.value, play: "radio" }
+    : { items: result.value?.items ?? [], play: "list", title: `Search • ${submitted.value}` },
+);
 
-let suggestTimer = 0
-let suggestToken = 0
+let suggestTimer = 0;
+let suggestToken = 0;
 
-watch(query, (value) => {
-  editing.value = true
-  window.clearTimeout(suggestTimer)
-  const text = value.trim()
+watch(query, value => {
+  editing.value = true;
+  window.clearTimeout(suggestTimer);
+  const text = value.trim();
   if (!text) {
-    suggestions.value = { queries: [], items: [] }
-    return
+    suggestions.value = { queries: [], items: [] };
+    return;
   }
   suggestTimer = window.setTimeout(async () => {
-    const token = ++suggestToken
+    const token = ++suggestToken;
     try {
-      const next = await searchSuggestions(text)
-      if (token === suggestToken) suggestions.value = next
+      const next = await searchSuggestions(text);
+      if (token === suggestToken) suggestions.value = next;
     } catch {
       /* suggestions are optional */
     }
-  }, 180)
-})
+  }, 180);
+});
 
 async function run(text = query.value) {
-  const trimmed = text.trim()
-  if (!trimmed) return
-  query.value = trimmed
-  await nextTick()
-  editing.value = false
-  submitted.value = trimmed
-  input.value?.blur()
-  recordSearch(trimmed)
+  const trimmed = text.trim();
+  if (!trimmed) return;
+  query.value = trimmed;
+  await nextTick();
+  editing.value = false;
+  submitted.value = trimmed;
+  input.value?.blur();
+  recordSearch(trimmed);
 
-  loading.value = true
-  error.value = null
-  result.value = null
+  loading.value = true;
+  error.value = null;
+  result.value = null;
   try {
-    result.value = await search(trimmed, filter.value)
+    result.value = await search(trimmed, filter.value);
   } catch (error_) {
-    error.value = describeError(error_)
+    error.value = describeError(error_);
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
 function setFilter(next: SearchType) {
-  if (filter.value === next) return
-  haptic('tick')
-  filter.value = next
-  void run(submitted.value)
+  if (filter.value === next) return;
+  haptic("tick");
+  filter.value = next;
+  void run(submitted.value);
 }
 
 function useSuggestion(text: string) {
-  tap()
-  void run(text)
+  tap();
+  void run(text);
 }
 
 function fillQuery(text: string) {
-  query.value = `${text} `
-  input.value?.focus()
+  query.value = `${text} `;
+  input.value?.focus();
 }
 
 function clear() {
-  query.value = ''
-  editing.value = true
-  input.value?.focus()
+  query.value = "";
+  editing.value = true;
+  input.value?.focus();
 }
 
 async function loadMore() {
-  if (!result.value?.hasMore || loadingMore.value || editing.value) return
-  loadingMore.value = true
+  if (!result.value?.hasMore || loadingMore.value || editing.value) return;
+  loadingMore.value = true;
   try {
-    const more = await searchMore()
-    result.value = { ...result.value, items: [...result.value.items, ...more.items], hasMore: more.hasMore }
+    const more = await searchMore();
+    result.value = {
+      ...result.value,
+      items: [...result.value.items, ...more.items],
+      hasMore: more.hasMore,
+    };
   } catch {
-    result.value = { ...result.value, hasMore: false }
+    result.value = { ...result.value, hasMore: false };
   } finally {
-    loadingMore.value = false
+    loadingMore.value = false;
   }
 }
 
-useInfiniteScroll(sentinel, loadMore)
+useInfiniteScroll(sentinel, loadMore);
 
 onMounted(() => {
-  if (query.value) void run()
-  else window.setTimeout(() => input.value?.focus(), 320)
-})
+  if (query.value) void run();
+  else window.setTimeout(() => input.value?.focus(), 320);
+});
 </script>
 
 <template>
@@ -189,12 +199,17 @@ onMounted(() => {
           <C.MIcon name="history" />
           <span class="type-body-large">{{ item }}</span>
         </button>
-        <button class="icon-button" type="button" :aria-label="`Remove ${item} from history`" @click="removeSearch(item)">
+        <button
+          class="icon-button"
+          type="button"
+          :aria-label="`Remove ${item} from history`"
+          @click="removeSearch(item)"
+        >
           <C.MIcon name="close" :size="20" />
         </button>
       </div>
       <div
-        v-for="item in suggestions.queries.filter((text) => !historyMatches.includes(text))"
+        v-for="item in suggestions.queries.filter(text => !historyMatches.includes(text))"
         :key="`q:${item}`"
         class="suggestion"
       >
@@ -202,7 +217,12 @@ onMounted(() => {
           <C.MIcon name="search" />
           <span class="type-body-large">{{ item }}</span>
         </button>
-        <button class="icon-button" type="button" :aria-label="`Edit ${item}`" @click="fillQuery(item)">
+        <button
+          class="icon-button"
+          type="button"
+          :aria-label="`Edit ${item}`"
+          @click="fillQuery(item)"
+        >
           <C.MIcon name="suggest" :size="20" />
         </button>
       </div>
@@ -212,7 +232,12 @@ onMounted(() => {
         @click="suggestionActions.onClick"
         @contextmenu="suggestionActions.onContextmenu"
       >
-        <C.ItemRow v-for="(item, index) in suggestions.items" :key="`${item.type}:${item.id}`" :item="item" :index="index" />
+        <C.ItemRow
+          v-for="(item, index) in suggestions.items"
+          :key="`${item.type}:${item.id}`"
+          :item="item"
+          :index="index"
+        />
       </div>
       <!-- Nothing typed and nothing searched before: say what this is, not a blank page. -->
       <C.StateView
@@ -226,15 +251,32 @@ onMounted(() => {
     <!-- Results -->
     <template v-else>
       <C.StateView v-if="loading" kind="loading" />
-      <C.StateView v-else-if="error" kind="error" title="Search failed" :message="error" action="Try again" @action="run(submitted)" />
+      <C.StateView
+        v-else-if="error"
+        kind="error"
+        title="Search failed"
+        :message="error"
+        action="Try again"
+        @action="run(submitted)"
+      />
       <template v-else-if="result">
         <p v-if="result.correctedQuery" class="corrected type-body-medium">
           Showing results for
-          <button type="button" class="link-button" @click="run(result.correctedQuery)">{{ result.correctedQuery }}</button>
+          <button type="button" class="link-button" @click="run(result.correctedQuery)">
+            {{ result.correctedQuery }}
+          </button>
         </p>
 
-        <div v-if="filter === 'all'" @click="resultActions.onClick" @contextmenu="resultActions.onContextmenu">
-          <section v-for="(section, sectionIndex) in result.sections" :key="section.id" class="result-section">
+        <div
+          v-if="filter === 'all'"
+          @click="resultActions.onClick"
+          @contextmenu="resultActions.onContextmenu"
+        >
+          <section
+            v-for="(section, sectionIndex) in result.sections"
+            :key="section.id"
+            class="result-section"
+          >
             <h2 class="type-title-medium result-title">{{ section.title }}</h2>
             <C.ItemRow
               v-for="(item, index) in section.items"

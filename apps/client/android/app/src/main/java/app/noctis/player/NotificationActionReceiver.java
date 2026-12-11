@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-/** A button on a notification from NoctisPlugin.showNotification; hands the tap to the web layer without opening the app. */
+/** Sends a notification button tap to the web layer without opening the app. */
 public class NotificationActionReceiver extends BroadcastReceiver {
 
     @Override

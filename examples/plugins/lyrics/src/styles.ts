@@ -29,7 +29,6 @@ export const css = /* css */ `
   --lyr-fs: clamp(26px, 7.6cqw, 46px);
 }
 
-/* ---- scrolling ---- */
 .lyr-viewport {
   position: absolute;
   inset: 0;
@@ -58,7 +57,6 @@ export const css = /* css */ `
 .lyr-spacer-top { height: 20cqh; }
 .lyr-spacer { height: 70cqh; }
 
-/* ---- lines ---- */
 .lyr-line {
   position: relative;
   padding: 0.28em 0;
@@ -245,7 +243,6 @@ export const css = /* css */ `
   height: 100%;
 }
 
-/* ---- the source list in settings (drag to reorder) ---- */
 .lyr-src { margin: 0 16px 12px; }
 .lyr-src-hint { margin: 0 16px 12px; }
 .lyr-src-list { margin: 0; padding: 0; list-style: none; }
@@ -257,7 +254,6 @@ export const css = /* css */ `
 .lyr-src-main { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 12px 4px 12px 16px; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .lyr-src-main .settings-row-text { flex: 1; min-width: 0; }
 
-/* ---- full screen ---- */
 .lyr-overlay {
   position: fixed;
   inset: 0;
@@ -408,4 +404,4 @@ export const css = /* css */ `
 @media (min-width: 840px) {
   .lyr-full .lyr-track { max-width: 820px; margin: 0 auto; }
 }
-`
+`;

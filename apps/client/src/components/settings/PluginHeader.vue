@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { findPlugin } from '../../plugins/store'
-import PluginIcon from './PluginIcon.vue'
+import { computed } from "vue";
+
+import { findPlugin } from "../../plugins/store";
+import PluginIcon from "./PluginIcon.vue";
 
 /** Top of a plugin's page: its icon, name and id (the id is what other plugins' manifests refer to). */
-const props = defineProps<{ id: string }>()
-const plugin = computed(() => findPlugin(props.id))
+const props = defineProps<{ id: string }>();
+const plugin = computed(() => findPlugin(props.id));
 </script>
 
 <template>

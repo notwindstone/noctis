@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { initBack } from './back'
-import { C } from './plugins/components'
-import { setupNavigation } from './navigation'
-import { currentSong } from './player'
+import { onMounted } from "vue";
+
+import { initBack } from "./back";
+import { setupNavigation } from "./navigation";
+import { currentSong } from "./player";
+import { C } from "./plugins/components";
 
 onMounted(() => {
-  setupNavigation()
-  initBack()
-})
+  setupNavigation();
+  initBack();
+});
 </script>
 
 <template>

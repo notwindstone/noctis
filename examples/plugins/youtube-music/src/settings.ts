@@ -1,9 +1,18 @@
-import { account, canSignInNatively, refreshAccount, signedIn, signInWithCookie, signInWithGoogle, signOut, useAccountForContent } from './client'
-import { Noctis, type SettingsBlock } from './host'
+import {
+  account,
+  canSignInNatively,
+  refreshAccount,
+  signedIn,
+  signInWithCookie,
+  signInWithGoogle,
+  signOut,
+  useAccountForContent,
+} from "./client";
+import { Noctis, type SettingsBlock } from "./host";
 
-const { group } = Noctis
-const { notify } = Noctis.libs.snackbar
-const { showTextDialog } = Noctis.libs.ui
+const { group } = Noctis;
+const { notify } = Noctis.libs.snackbar;
+const { showTextDialog } = Noctis.libs.ui;
 
 /**
  * Settings → YouTube Music: how the account is used. Signing in and out is in
@@ -12,72 +21,93 @@ const { showTextDialog } = Noctis.libs.ui
 
 function cookieSignIn() {
   showTextDialog({
-    title: 'Sign in with a cookie',
+    title: "Sign in with a cookie",
     description:
-      'Paste the Cookie header from a signed-in music.youtube.com request in a desktop browser (DevTools → Network). It must contain SAPISID. Treat it like a password.',
-    placeholder: 'SAPISID=…; __Secure-3PAPISID=…; …',
+      "Paste the Cookie header from a signed-in music.youtube.com request in a desktop browser (DevTools → Network). It must contain SAPISID. Treat it like a password.",
+    placeholder: "SAPISID=…; __Secure-3PAPISID=…; …",
     multiline: true,
-    confirmLabel: 'Sign in',
+    confirmLabel: "Sign in",
     async onConfirm(value) {
-      const ok = await signInWithCookie(value)
-      notify(ok ? `Signed in${account.value ? ` as ${account.value.name}` : ''}` : 'That cookie has no SAPISID, so it cannot sign in.')
+      const ok = await signInWithCookie(value);
+      notify(
+        ok
+          ? `Signed in${account.value ? ` as ${account.value.name}` : ""}`
+          : "That cookie has no SAPISID, so it cannot sign in.",
+      );
     },
-  })
+  });
 }
 
 export const SECTION = {
-  id: 'youtube-music',
-  icon: 'account',
-  title: 'YouTube Music',
+  id: "youtube-music",
+  icon: "account",
+  title: "YouTube Music",
   get description() {
-    return signedIn.value ? `Signed in${account.value ? ` as ${account.value.name}` : ''}` : 'Not signed in'
+    return signedIn.value
+      ? `Signed in${account.value ? ` as ${account.value.name}` : ""}`
+      : "Not signed in";
   },
-}
+};
 
 /** For the service's `account`: what Settings → Accounts offers. */
 export const accountActions = {
   signInMethods: [
     {
-      id: 'google',
-      label: 'Sign in with Google',
-      description: 'Your YouTube Music library, likes and personal mixes',
+      id: "google",
+      label: "Sign in with Google",
+      description: "Your YouTube Music library, likes and personal mixes",
       get hidden() {
-        return !canSignInNatively
+        return !canSignInNatively;
       },
       async run() {
-        const ok = await signInWithGoogle()
-        notify(ok ? `Signed in${account.value ? ` as ${account.value.name}` : ''}` : 'Sign-in did not complete.')
+        const ok = await signInWithGoogle();
+        notify(
+          ok
+            ? `Signed in${account.value ? ` as ${account.value.name}` : ""}`
+            : "Sign-in did not complete.",
+        );
       },
     },
-    { id: 'cookie', icon: 'cookie', label: 'Sign in with a cookie', description: 'Advanced: paste a music.youtube.com cookie', run: cookieSignIn },
+    {
+      id: "cookie",
+      icon: "cookie",
+      label: "Sign in with a cookie",
+      description: "Advanced: paste a music.youtube.com cookie",
+      run: cookieSignIn,
+    },
   ],
   signOut,
-}
+};
 
 export const blocks: SettingsBlock[] = [
   group(
-    'signed-in',
+    "signed-in",
     [
       {
-        id: 'personalised',
-        icon: 'manage-account',
-        title: 'Personalised content',
-        description: 'Use your account for home, search and radios',
+        id: "personalised",
+        icon: "manage-account",
+        title: "Personalised content",
+        description: "Use your account for home, search and radios",
         toggle: {
           get value() {
-            return useAccountForContent.value
+            return useAccountForContent.value;
           },
           set(value: boolean) {
-            useAccountForContent.value = value
+            useAccountForContent.value = value;
           },
         },
       },
-      { id: 'refresh', icon: 'sync', title: 'Refresh account info', onClick: () => void refreshAccount() },
+      {
+        id: "refresh",
+        icon: "sync",
+        title: "Refresh account info",
+        onClick: () => void refreshAccount(),
+      },
     ],
     {
       get hidden() {
-        return !signedIn.value
+        return !signedIn.value;
       },
     },
   ),
-]
+];

@@ -1,9 +1,3 @@
-/* ------------------------------------------------------------------ *
- * Material 3 design tokens
- * Colour roles are generated at runtime by src/theme.ts; these are the
- * fallbacks used before the first script runs.
- * ------------------------------------------------------------------ */
-
 :root {
   --md-sys-color-primary: #cfc0ff;
   --md-sys-color-on-primary: #33215f;
@@ -74,7 +68,9 @@ body {
   overflow: hidden;
   background: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
-  font-family: 'Google Sans Flex', 'Google Sans', 'Roboto Flex', Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family:
+    "Google Sans Flex", "Google Sans", "Roboto Flex", Roboto, system-ui, -apple-system, "Segoe UI",
+    sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overscroll-behavior: none;
@@ -124,31 +120,85 @@ h3 {
   margin: 0;
 }
 
-/* ------------------------------------------------------------------ *
- * Typescale
- * ------------------------------------------------------------------ */
-
-.type-display-small { font-size: 36px; line-height: 44px; font-weight: 500; letter-spacing: -0.25px; }
-.type-headline-large { font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.2px; }
-.type-headline-medium { font-size: 28px; line-height: 36px; font-weight: 500; }
-.type-headline-small { font-size: 24px; line-height: 32px; font-weight: 500; }
-.type-title-large { font-size: 22px; line-height: 28px; font-weight: 500; }
-.type-title-medium { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: 0.15px; }
-.type-title-small { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.1px; }
-.type-body-large { font-size: 16px; line-height: 24px; font-weight: 400; letter-spacing: 0.3px; }
-.type-body-medium { font-size: 14px; line-height: 20px; font-weight: 400; letter-spacing: 0.25px; }
-.type-body-small { font-size: 12px; line-height: 16px; font-weight: 400; letter-spacing: 0.4px; }
-.type-label-large { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; }
-.type-label-medium { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.5px; }
-.type-label-small { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 0.5px; }
+.type-display-small {
+  font-size: 36px;
+  line-height: 44px;
+  font-weight: 500;
+  letter-spacing: -0.25px;
+}
+.type-headline-large {
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 500;
+  letter-spacing: -0.2px;
+}
+.type-headline-medium {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 500;
+}
+.type-headline-small {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 500;
+}
+.type-title-large {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 500;
+}
+.type-title-medium {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: 0.15px;
+}
+.type-title-small {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+}
+.type-body-large {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  letter-spacing: 0.3px;
+}
+.type-body-medium {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0.25px;
+}
+.type-body-small {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0.4px;
+}
+.type-label-large {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}
+.type-label-medium {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+.type-label-small {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
 
 .muted {
   color: var(--md-sys-color-on-surface-variant);
 }
-
-/* ------------------------------------------------------------------ *
- * Buttons and controls
- * ------------------------------------------------------------------ */
 
 .icon-button {
   position: relative;
@@ -294,7 +344,7 @@ h3 {
     border-color 0.2s ease;
 }
 
-.chip[aria-pressed='true'] {
+.chip[aria-pressed="true"] {
   padding-left: 10px;
   background: var(--md-sys-color-secondary-container);
   border-color: transparent;
@@ -414,7 +464,7 @@ h3 {
 /* A ring that follows the shape of the button it's in (they aren't circles): a sweeping
    arc, masked to the border area. */
 @property --spin {
-  syntax: '<angle>';
+  syntax: "<angle>";
   initial-value: 0deg;
   inherits: false;
 }
@@ -507,10 +557,6 @@ h3 {
 .eq span:nth-child(3) {
   animation-delay: 0.36s;
 }
-
-/* ------------------------------------------------------------------ *
- * App shell and screen stack
- * ------------------------------------------------------------------ */
 
 .app {
   position: fixed;
@@ -668,10 +714,6 @@ h3 {
   width: 36px;
   height: 36px;
 }
-
-/* ------------------------------------------------------------------ *
- * Artwork, rows and cards
- * ------------------------------------------------------------------ */
 
 .thumb {
   position: relative;
@@ -923,10 +965,6 @@ h3 {
   width: auto !important;
 }
 
-/* ------------------------------------------------------------------ *
- * Sections
- * ------------------------------------------------------------------ */
-
 .home-section {
   margin-top: 20px;
 }
@@ -1127,10 +1165,6 @@ h3 {
   padding: 12px 0;
 }
 
-/* ------------------------------------------------------------------ *
- * Home and search
- * ------------------------------------------------------------------ */
-
 .home-top {
   position: sticky;
   top: 0;
@@ -1264,10 +1298,6 @@ h3 {
 .search-screen > .item-row {
   padding-left: 8px;
 }
-
-/* ------------------------------------------------------------------ *
- * Album / playlist / artist pages
- * ------------------------------------------------------------------ */
 
 .collection-screen .top-bar,
 .artist-screen .top-bar {
@@ -1459,7 +1489,12 @@ h3 {
 .artist-hero-fade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 35%, color-mix(in oklab, var(--md-sys-color-surface) 70%, transparent) 70%, var(--md-sys-color-surface) 100%);
+  background: linear-gradient(
+    180deg,
+    transparent 35%,
+    color-mix(in oklab, var(--md-sys-color-surface) 70%, transparent) 70%,
+    var(--md-sys-color-surface) 100%
+  );
 }
 
 .artist-hero-text {
@@ -1514,10 +1549,6 @@ h3 {
 .artist-description {
   margin: 12px 20px 0;
 }
-
-/* ------------------------------------------------------------------ *
- * Library
- * ------------------------------------------------------------------ */
 
 .library-tiles {
   display: grid;
@@ -1622,10 +1653,6 @@ h3 {
   color: var(--md-sys-color-on-surface);
 }
 
-/* ------------------------------------------------------------------ *
- * Settings
- * ------------------------------------------------------------------ */
-
 .settings-group {
   display: flex;
   flex-direction: column;
@@ -1660,7 +1687,11 @@ h3 {
 }
 
 .settings-row:active:not(:disabled) {
-  background: color-mix(in oklab, var(--md-sys-color-on-surface) 12%, var(--md-sys-color-surface-container));
+  background: color-mix(
+    in oklab,
+    var(--md-sys-color-on-surface) 12%,
+    var(--md-sys-color-surface-container)
+  );
 }
 
 .settings-row:disabled {
@@ -1881,7 +1912,7 @@ h3 {
     border-radius 0.3s var(--md-sys-motion-easing);
 }
 
-.seed-swatch[aria-pressed='true'] {
+.seed-swatch[aria-pressed="true"] {
   border-radius: 16px;
   box-shadow:
     0 0 0 2px var(--md-sys-color-surface-container),
@@ -1931,7 +1962,7 @@ h3 {
   padding: 0;
   overflow-y: auto;
   list-style: none;
-  font-family: ui-monospace, 'Roboto Mono', monospace;
+  font-family: ui-monospace, "Roboto Mono", monospace;
   font-size: 12px;
   line-height: 16px;
   -webkit-user-select: text;
@@ -2021,10 +2052,6 @@ h3 {
   background: var(--md-sys-color-tertiary);
 }
 
-/* ------------------------------------------------------------------ *
- * Bottom navigation
- * ------------------------------------------------------------------ */
-
 .bottom-nav {
   position: fixed;
   right: 0;
@@ -2050,7 +2077,7 @@ h3 {
   transition: color 0.2s ease;
 }
 
-.bottom-nav-item[aria-current='page'] {
+.bottom-nav-item[aria-current="page"] {
   color: var(--md-sys-color-on-surface);
 }
 
@@ -2063,7 +2090,7 @@ h3 {
   transition: background-color 0.2s ease;
 }
 
-.bottom-nav-item[aria-current='page'] .bottom-nav-indicator {
+.bottom-nav-item[aria-current="page"] .bottom-nav-indicator {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
@@ -2073,13 +2100,6 @@ h3 {
   font-weight: 600;
   letter-spacing: 0.4px;
 }
-
-/* ------------------------------------------------------------------ *
- * Player sheet: one surface that morphs from the floating mini player into
- * the full-screen player. PlayerSheet.vue sets transforms only: the frame is
- * scaled to the current rectangle and .player-content is scaled back by the
- * inverse, so the morph runs on the compositor.
- * ------------------------------------------------------------------ */
 
 .player-sheet {
   position: fixed;
@@ -2126,7 +2146,11 @@ h3 {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(120% 70% at 50% 0%, color-mix(in oklab, var(--md-sys-color-primary-container) 90%, transparent), transparent 75%),
+    radial-gradient(
+      120% 70% at 50% 0%,
+      color-mix(in oklab, var(--md-sys-color-primary-container) 90%, transparent),
+      transparent 75%
+    ),
     var(--md-sys-color-surface);
   will-change: opacity;
 }
@@ -2154,7 +2178,11 @@ h3 {
   padding: 0 6px 0 8px;
   overflow: hidden;
   border-radius: 20px;
-  background: color-mix(in oklab, var(--md-sys-color-primary-container) 55%, var(--md-sys-color-surface-container-high));
+  background: color-mix(
+    in oklab,
+    var(--md-sys-color-primary-container) 55%,
+    var(--md-sys-color-surface-container-high)
+  );
   will-change: transform, opacity;
   pointer-events: auto;
   touch-action: none;
@@ -2490,7 +2518,9 @@ h3 {
   border-radius: 3px;
   background: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 38%, transparent);
   transform: translateY(-50%);
-  transition: width 0.3s linear, height 0.2s var(--md-sys-motion-easing);
+  transition:
+    width 0.3s linear,
+    height 0.2s var(--md-sys-motion-easing);
   pointer-events: none;
 }
 
@@ -2583,7 +2613,8 @@ h3 {
   transform: translate3d(0, 100%, 0) !important;
 }
 
-@media (min-width: 900px) and (min-aspect-ratio: 6 / 5), (orientation: landscape) and (max-height: 600px) {
+@media (min-width: 900px) and (min-aspect-ratio: 6 / 5),
+  (orientation: landscape) and (max-height: 600px) {
   .queue-panel-leave-to {
     transform: translate3d(calc(100% + 24px), 0, 0) !important;
   }
@@ -2610,7 +2641,7 @@ h3 {
   .queue-grip::before {
     position: absolute;
     inset: -12px -10px;
-    content: '';
+    content: "";
   }
 }
 
@@ -2618,7 +2649,8 @@ h3 {
   display: none;
 }
 
-@media (min-width: 900px) and (min-aspect-ratio: 6 / 5), (orientation: landscape) and (max-height: 600px) {
+@media (min-width: 900px) and (min-aspect-ratio: 6 / 5),
+  (orientation: landscape) and (max-height: 600px) {
   .queue-grip {
     display: block;
   }
@@ -2718,10 +2750,6 @@ h3 {
   cursor: grab;
   touch-action: none;
 }
-
-/* ------------------------------------------------------------------ *
- * Bottom sheets and dialogs
- * ------------------------------------------------------------------ */
 
 .sheet-root,
 .dialog-root {
@@ -3052,12 +3080,12 @@ h3 {
   border-radius: 50%;
 }
 
-.choice-option[aria-checked='true'] .radio {
+.choice-option[aria-checked="true"] .radio {
   border-color: var(--md-sys-color-primary);
 }
 
-.choice-option[aria-checked='true'] .radio::after {
-  content: '';
+.choice-option[aria-checked="true"] .radio::after {
+  content: "";
   position: absolute;
   inset: 3px;
   border-radius: 50%;
@@ -3085,7 +3113,7 @@ h3 {
   border-left: 1px solid var(--md-sys-color-outline);
 }
 
-.play-from-switch button[aria-selected='true'] {
+.play-from-switch button[aria-selected="true"] {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
@@ -3149,10 +3177,6 @@ h3 {
   border: 2px solid var(--md-sys-color-primary);
   padding: 13px 15px;
 }
-
-/* ------------------------------------------------------------------ *
- * Snackbar
- * ------------------------------------------------------------------ */
 
 .snackbar {
   position: fixed;
@@ -3278,10 +3302,6 @@ h3 {
   transition: width 0.3s linear;
 }
 
-/* ------------------------------------------------------------------ *
- * Keyframes and motion preferences
- * ------------------------------------------------------------------ */
-
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -3324,13 +3344,6 @@ h3 {
     transform: scaleY(1);
   }
 }
-
-/* ------------------------------------------------------------------ *
- * Desktop and tablets (Material 3 "medium" and wider windows): the bottom bar becomes a
- * navigation rail, content is centred in a readable width, and the player docks at the
- * bottom of the content area. Everything else (rows, cards, sheets) is shared with the
- * phone layout; PlayerSheet.vue measures the same 840px breakpoint for its geometry.
- * ------------------------------------------------------------------ */
 
 :root {
   --rail-width: 0px;
@@ -3485,11 +3498,19 @@ h3 {
   }
 
   .settings-row:hover:not(:disabled):not(:active) {
-    background: color-mix(in oklab, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface-container));
+    background: color-mix(
+      in oklab,
+      var(--md-sys-color-on-surface) 8%,
+      var(--md-sys-color-surface-container)
+    );
   }
 
   .library-tile:hover {
-    background: color-mix(in oklab, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface-container));
+    background: color-mix(
+      in oklab,
+      var(--md-sys-color-on-surface) 8%,
+      var(--md-sys-color-surface-container)
+    );
   }
 
   .item-card:hover .item-card-art::after {
@@ -3497,7 +3518,7 @@ h3 {
     inset: 0;
     border-radius: var(--thumb-radius);
     background: color-mix(in oklab, var(--md-sys-color-on-surface) 8%, transparent);
-    content: '';
+    content: "";
     pointer-events: none;
   }
 
@@ -3523,12 +3544,12 @@ h3 {
   }
 
   .chip-button:not(.is-active):not(:disabled):hover,
-  .chip:not([aria-pressed='true']):hover {
+  .chip:not([aria-pressed="true"]):hover {
     background: color-mix(in oklab, var(--md-sys-color-on-surface) 8%, transparent);
   }
 
   button,
-  [role='button'] {
+  [role="button"] {
     cursor: pointer;
   }
 
@@ -3569,7 +3590,8 @@ h3 {
 
 /* The full player in a wide window: the artwork and the controls side by side, as one
    block centred in the window. */
-@media (min-width: 900px) and (min-aspect-ratio: 6 / 5), (orientation: landscape) and (max-height: 600px) {
+@media (min-width: 900px) and (min-aspect-ratio: 6 / 5),
+  (orientation: landscape) and (max-height: 600px) {
   .full-player {
     display: grid;
     grid-template-columns: min(70dvh, 42vw) min(460px, 36vw);
@@ -3639,7 +3661,10 @@ h3 {
   /* The queue takes the right side; the player moves over into what's left of the window. */
   .full-player.is-queue-open {
     padding-right: calc(min(440px, 100% - 32px) + 32px);
-    grid-template-columns: min(60dvh, calc((100vw - 520px) * 0.5)) min(400px, calc((100vw - 520px) * 0.45));
+    grid-template-columns: min(60dvh, calc((100vw - 520px) * 0.5)) min(
+        400px,
+        calc((100vw - 520px) * 0.45)
+      );
     column-gap: clamp(24px, 3vw, 56px);
   }
 
@@ -3658,7 +3683,8 @@ h3 {
 }
 
 /* Not room for the artwork next to the queue: the controls alone. */
-@media (min-width: 900px) and (min-aspect-ratio: 6 / 5) and (max-width: 1099px), (orientation: landscape) and (max-height: 600px) and (max-width: 1099px) {
+@media (min-width: 900px) and (min-aspect-ratio: 6 / 5) and (max-width: 1099px),
+  (orientation: landscape) and (max-height: 600px) and (max-width: 1099px) {
   .full-player.is-queue-open {
     grid-template-columns: min(460px, calc(100vw - 520px));
   }
@@ -3667,7 +3693,7 @@ h3 {
     display: none;
   }
 
-  /* Not the bar or the queue: placing an absolutely positioned grid child makes the cell its containing block. */
+  /* Grid children use this cell as their containing block. */
   .full-player.is-queue-open > :not(.full-player-bar):not(.queue-panel) {
     grid-column: 1 !important;
   }
@@ -3713,9 +3739,9 @@ h3 {
 }
 
 /* "Animations: never" drops them regardless of the system. */
-:root[data-motion='never'] *,
-:root[data-motion='never'] *::before,
-:root[data-motion='never'] *::after {
+:root[data-motion="never"] *,
+:root[data-motion="never"] *::before,
+:root[data-motion="never"] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
@@ -3725,22 +3751,22 @@ h3 {
    desktops switch animations off globally, which also removes the app's own slides). */
 @media (prefers-reduced-motion: reduce) {
   /* The queue still announces itself with a short fade; nothing slides. */
-  :root:not([data-motion='full']) .queue-panel {
+  :root:not([data-motion="full"]) .queue-panel {
     animation: queue-fade 0.18s ease !important;
   }
 
-  :root:not([data-motion='full']) .queue-panel-leave-active {
+  :root:not([data-motion="full"]) .queue-panel-leave-active {
     transition: opacity 0.15s ease !important;
   }
 
-  :root:not([data-motion='full']) .queue-panel-leave-to {
+  :root:not([data-motion="full"]) .queue-panel-leave-to {
     opacity: 0;
     transform: none !important;
   }
 
-  :root:not([data-motion='full']) *,
-  :root:not([data-motion='full']) *::before,
-  :root:not([data-motion='full']) *::after {
+  :root:not([data-motion="full"]) *,
+  :root:not([data-motion="full"]) *::before,
+  :root:not([data-motion="full"]) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

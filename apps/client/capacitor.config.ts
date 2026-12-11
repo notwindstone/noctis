@@ -1,16 +1,16 @@
-import type { CapacitorConfig } from '@capacitor/cli'
+import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
-  appId: 'app.noctis.player',
-  appName: 'Noctis',
-  webDir: 'dist',
-  backgroundColor: '#111318',
+  appId: "app.noctis.player",
+  appName: "Noctis",
+  webDir: "dist",
+  backgroundColor: "#111318",
   android: {
     allowMixedContent: false,
   },
   ios: {
     // The web layer reads env(safe-area-inset-*) itself, so the web view must not inset too.
-    contentInset: 'never',
+    contentInset: "never",
   },
   plugins: {
     App: {
@@ -19,9 +19,9 @@ const config: CapacitorConfig = {
       disableBackButtonHandler: true,
     },
     SystemBars: {
-      insetsHandling: 'css',
+      insetsHandling: "css",
     },
   },
-}
+};
 
-export default config
+export default config;
