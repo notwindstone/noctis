@@ -271,6 +271,7 @@ function endpoints(services: Services): Record<string, SubsonicHandler> {
         required(context, "artist"),
         int(context.param("count"), 50, 500),
         uid(context),
+        context.param("artistId"),
       );
       return { topSongs: { song: songs.map(song => songToChild(song)) } };
     },

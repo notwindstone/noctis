@@ -2,8 +2,8 @@
 
 A music client and server reshaped by plugins. Start with [docs/VISION.md](docs/VISION.md);
 plugin APIs are in [docs/PLUGINS.md](docs/PLUGINS.md) (client) and
-[docs/SERVER-PLUGINS.md](docs/SERVER-PLUGINS.md) (server); the recommendations/AI design
-(not built yet) is in [docs/RECOMMENDATIONS.md](docs/RECOMMENDATIONS.md).
+[docs/SERVER-PLUGINS.md](docs/SERVER-PLUGINS.md) (server); the optional HTTP ranker and AI roadmap
+are in [docs/RECOMMENDATIONS.md](docs/RECOMMENDATIONS.md).
 
 ## Stack
 
@@ -36,7 +36,7 @@ bun run lint:eslint         # remaining lint rules, including Vue templates
 bun run format              # write formatting with Oxfmt
 bun run format:check        # check formatting with Oxfmt
 bun test                    # plugin-core + server; needs NOCTIS_TEST_DATABASE_URL / NOCTIS_TEST_REDIS_URL
-bun run pack-plugin examples/plugins/<name>     # → dist-plugins/<name>.noctis (--all: every plugin + plugins.json)
+bun run pack-plugin examples/plugins/<client|server>/<name>     # → dist-plugins/<name>.noctis (--all: every plugin + plugins.json)
 bun run serve-plugins       # packs and serves plugins as a collection, repacking on change (Settings → Plugins → Collections)
 bun run dev:desktop         # Tauri window around the dev server (needs Rust + system webview libs)
 bun run build:desktop       # installers in apps/client/src-tauri/target/release/bundle

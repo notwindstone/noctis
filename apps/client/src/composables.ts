@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, ref, type Ref } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue";
 
 /**
  * Calls `load` whenever the sentinel element scrolls into view inside its screen layer.
@@ -48,6 +48,33 @@ export function useInfiniteScroll(
   onBeforeUnmount(() => observer?.disconnect());
 
   return { recheck };
+}
+
+export function useIndexUpdates<T extends { indexing?: boolean }>(
+  page: Ref<T | null>,
+  refresh: () => Promise<T>,
+  context: () => unknown,
+) {
+  watch([() => page.value?.indexing, context], ([pending], _, cleanup) => {
+    if (!pending) return;
+    let cancelled = false;
+    let attempts = 0;
+    let timer: number;
+    async function poll() {
+      const previous = page.value;
+      if (cancelled || !previous?.indexing) return;
+      const next = await refresh().catch(() => null);
+      if (cancelled || previous !== page.value) return;
+      if (next) page.value = next;
+      if (next?.indexing === false || ++attempts >= 60) return;
+      timer = window.setTimeout(poll, Math.min(5000, 1000 + attempts * 250));
+    }
+    timer = window.setTimeout(poll, 800);
+    cleanup(() => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    });
+  });
 }
 
 /** A loading/error wrapper for async screen data. */

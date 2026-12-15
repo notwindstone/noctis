@@ -1,9 +1,38 @@
 # Recommendations, AI and the catalog: the design
 
-> **Status: agreed design, not built yet.** What exists today is the plumbing described
-> under [What's there now](#whats-there-now). The models and the recommendation logic
-> are for the project's author and contributors to build; this document is the socket
-> they plug into.
+**Implemented** — Recording identity, built-in recommendations, plugin hooks and an optional HTTP ranking service.
+The broader task registry, training, remote workers and model-specific storage below remain design work.
+
+## Connect a model today
+
+Set `NOCTIS_RECOMMENDATION_URL=http://ranker:8000` on the **Noctis server** and restart it.
+Use the container service name on a shared private Docker network, or an address reachable from the server.
+Leave it unset for built-in ranking. To switch models, change this base URL and restart.
+No model ships with Noctis. A model or adapter needs two JSON endpoints.
+
+- `GET /manifest` must include `{"tasks":["recommend"]}`. Success is cached for five minutes.
+- `POST /tasks/recommend` receives an optional `context` string, optional `seed`, `history`
+  (up to 50 recent plays) and `candidates`. Each song uses the same feature object as in this example.
+
+```json
+{
+  "context": "radio",
+  "history": [],
+  "candidates": [
+    {"id":"47d7d09f-022a-4767-aaae-679ff47e32ab","mbid":null,"artist":"ar-123","year":2024,"genre":"Jazz","tags":[]}
+  ]
+}
+```
+
+Return `{"recordingIds":["47d7d09f-022a-4767-aaae-679ff47e32ab"]}` in preferred order.
+Use the supplied server recording UUIDs. The server appends omitted candidates in their original order.
+Unknown or repeated IDs, HTTP failures and the two-second request budget expiring all trigger built-in
+ranking and a 30-second cooldown. Redirects are rejected. The `onRecommend` before hook can supply
+a complete result and skip ranking. The after hook still receives song IDs.
+
+Use a trusted private service. Listening patterns, context, artist IDs and catalog metadata can
+identify listeners. The adapter sends no account ID, session credentials or audio and has no built-in
+authentication. The worker authentication design below is future work.
 
 Why any of this exists: to combine many sources (YouTube Music, SoundCloud, local files…)
 into **one stream**, with recommendations and tags that work across all of them, and
@@ -60,11 +89,15 @@ separate, and the ML part can run on another machine.
 
 Combining sources depends on knowing that two items are the same **recording**.
 
-- **Backbone:** MusicBrainz recording IDs (MBIDs), and ISRCs where a service exposes them.
-- **Fallback:** fuzzy matching on normalised title, artist and duration, which the
-  `match` task (below) can improve.
-- **Service ids** (a YouTube video id, a SoundCloud track id, a local file) are sources
-  pointing at a recording, the way `song_sources` already works.
+A song ID identifies a listing on a release. Playlists, stars and history keep using that ID.
+Each listing points to a persistent recording UUID. Source lookups can include other listings of the
+same recording. Provider release and artist IDs remain scoped to the provider.
+
+A valid MusicBrainz recording MBID is strong evidence. An ISRC alone is insufficient. Automatic
+ISRC matching requires a single compatible candidate with matching artist and title and a duration
+within two seconds. Conflicts on an established recording require review. Existing song IDs survive
+migration. Old listings without a clear MBID start separately. Legacy metadata matching remains
+available for untagged files and older plugins. Fuzzy matching is future work.
 
 Open data covers cold starts:
 - **MusicBrainz** has metadata and relationships for tens of millions of recordings.
@@ -260,9 +293,9 @@ embeddings need.
 
 ## What's there now
 
-- **Catalog:** one song with many sources (`song_sources`), and a `tags` field per song
+- **Catalog:** release listings linked to recordings, provider sources and tags per song
   (`Noctis.catalog.setTags`).
-- **Placeholder recommender:** co-listening, then shared artist, genre, tags and era, then
+- **Built-in candidates** — co-listening, then shared artist, genre, tags and era, then
   random songs (`apps/server/src/catalog/recommend.ts`).
 - **Recommendation API:** `/api/noctis/v1/recommendations`, which also backs OpenSubsonic's
   `getSimilarSongs2`.
@@ -270,12 +303,11 @@ embeddings need.
 
 ## Roadmap
 
-1. **Song identity:** MBIDs, ISRCs and matching, with recordings as the unit sources
-   point at.
+1. **Identity review** — add a review interface for the [existing merge, split and undo commands](SERVER-PLUGINS.md#review-catalog-identities).
 2. **The rate-limited HTTP layer** for plugins.
 3. **AI providers:**
    - the task contract and manifest, in `packages/plugin-core`;
-   - the job queue;
+   - AI scheduling and cancellation on top of durable plugin jobs;
    - the provider registry, with `Plugin.defineAiProvider`;
    - worker tokens, with workers that connect to the server.
 4. **Model-tagged storage:** integer keys, lookup tables, and pgvector embeddings tagged by

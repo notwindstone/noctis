@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 
-import { describeError, useInfiniteScroll } from "../composables";
+import { describeError, useInfiniteScroll, useIndexUpdates } from "../composables";
 import { haptic, tap } from "../haptics";
 import { useItemDelegation } from "../itemActions";
 import { recordSearch, removeSearch, searchHistory } from "../library";
 import type { SearchResult, SearchType, Suggestions } from "../models";
 import { goBack, type Route } from "../navigation";
 import { C } from "../plugins/components";
-import { search, searchFilters, searchMore, searchSuggestions } from "../services/api";
+import { request, search, searchFilters, searchMore, searchSuggestions } from "../services/api";
+import { activeService } from "../services/registry";
 import { serviceName } from "../services/session";
 
 const props = defineProps<{ route: Route; screenKey: number; isRoot: boolean }>();
@@ -82,6 +83,21 @@ watch(query, value => {
   }, 180);
 });
 
+let generation = 0;
+useIndexUpdates(
+  result,
+  async () => {
+    if (editing.value || activeService.value?.id !== "noctis-server")
+      return { ...result.value!, indexing: false };
+    return request("noctis-server", "search.query", {
+      query: submitted.value,
+      type: filter.value,
+      refresh: true,
+    });
+  },
+  () => [submitted.value, filter.value, activeService.value?.id, editing.value],
+);
+
 async function run(text = query.value) {
   const trimmed = text.trim();
   if (!trimmed) return;
@@ -92,15 +108,17 @@ async function run(text = query.value) {
   input.value?.blur();
   recordSearch(trimmed);
 
+  const current = ++generation;
   loading.value = true;
   error.value = null;
   result.value = null;
   try {
-    result.value = await search(trimmed, filter.value);
+    const next = await search(trimmed, filter.value);
+    if (current === generation) result.value = next;
   } catch (error_) {
-    error.value = describeError(error_);
+    if (current === generation) error.value = describeError(error_);
   } finally {
-    loading.value = false;
+    if (current === generation) loading.value = false;
   }
 }
 

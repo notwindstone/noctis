@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 
 import { artworkHue } from "../artColor";
-import { useAsync } from "../composables";
+import { useAsync, useIndexUpdates } from "../composables";
 import { haptic } from "../haptics";
 import { useItemDelegation } from "../itemActions";
 import type { Song } from "../models";
@@ -19,6 +19,11 @@ const source = computed(() => (props.route.name === "artist" ? props.route.sourc
 
 const { data, loading, error, run } = useAsync(() => getArtist(id.value, source.value));
 onMounted(run);
+useIndexUpdates(
+  data,
+  () => getArtist(id.value, source.value),
+  () => id.value,
+);
 
 const hue = ref<number | null>(null);
 watch(

@@ -13,5 +13,5 @@
     "noEmit": true,
     "types": ["bun"]
   },
-  "include": ["src", "test", "../../examples/plugins/*/src/server.ts"]
+  "include": ["src", "test", "../../examples/plugins/server/*/src/server.ts"]
 }

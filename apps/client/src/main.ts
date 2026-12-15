@@ -3,6 +3,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { createApp } from "vue";
 
 import "./styles/main.css";
+import { initAnalysis } from "./analysis";
 import App from "./App.vue";
 import { initDragScroll } from "./dragScroll";
 import { initKeyboard } from "./keyboard";
@@ -29,6 +30,7 @@ import { initTray } from "./tray";
 
 initTheme();
 initPlayer();
+initAnalysis();
 initMediaControls();
 initKeyboard();
 initDragScroll();

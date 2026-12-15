@@ -48,6 +48,7 @@ export const persistentQueue = persisted("noctis:persistent-queue", true, isBool
 export const mediaControls = persisted("noctis:media-controls", true, isBoolean);
 /** Hold a CPU (and Wi-Fi) wake lock while playing, so a sleeping phone doesn't cut the music (Android). */
 export const keepAwake = persisted("noctis:keep-awake", true, isBoolean);
+export const searchUpstream = persisted("noctis:search-upstream", true, isBoolean);
 export const pauseHistory = persisted("noctis:pause-history", false, isBoolean);
 
 /* Storage */

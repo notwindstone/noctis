@@ -31,7 +31,7 @@
             echo "  bun run typecheck      typecheck every workspace"
             echo "  bun test               client-free tests (plugin core, server)"
             echo "  bun run sync           build the client + copy it into apps/client/android"
-            echo "  bun run pack-plugin examples/plugins/<name>   pack a plugin"
+            echo "  bun run pack-plugin examples/plugins/<client|server>/<name>   pack a plugin"
             echo
             echo "Building an APK additionally needs the Android SDK / JDK 21,"
             echo "which this shell intentionally leaves out."

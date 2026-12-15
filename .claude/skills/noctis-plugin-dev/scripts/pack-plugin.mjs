@@ -2,7 +2,7 @@
 /**
  * Pack a plugin folder into a .noctis archive.
  *
- *   bun run pack-plugin examples/plugins/play-stats [out-dir]
+ *   bun run pack-plugin examples/plugins/server/play-stats [out-dir]
  *   bun run pack-plugin --all [plugins-dir] [out-dir]      every plugin, plus a plugins.json index
  *
  * `--all` also writes `plugins.json` next to the archives: a plugin collection (see
@@ -97,11 +97,17 @@ export function indexEntry(packed) {
   }
 }
 
-/** Folders under `root` that hold a plugin. */
+export const exampleGroups = new Set(['client', 'server'])
+
+/** Find plugin folders in a flat collection or in the client and server groups. */
 export function pluginFolders(root) {
   return readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(path.join(root, entry.name, 'metadata.json')))
-    .map((entry) => path.join(root, entry.name))
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) => {
+      const folder = path.join(root, entry.name)
+      if (existsSync(path.join(folder, 'metadata.json'))) return [folder]
+      return exampleGroups.has(entry.name) ? pluginFolders(folder) : []
+    })
 }
 
 export function writeIndex(outDir, name, entries) {

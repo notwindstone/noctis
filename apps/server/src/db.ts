@@ -147,20 +147,98 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, song_id)
   );
   `,
+  // 2: artist credits supplied separately by providers
+  `
+  ALTER TABLE songs ADD COLUMN display_artist TEXT;
+  CREATE TABLE song_artists (
+    song_id TEXT NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+    artist_id TEXT NOT NULL REFERENCES artists(id),
+    position INTEGER NOT NULL,
+    PRIMARY KEY (song_id, artist_id)
+  );
+  CREATE INDEX song_artists_artist ON song_artists (artist_id);
+  `,
+  `
+  CREATE TABLE recordings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    mbid UUID UNIQUE
+  );
+  CREATE TABLE recording_isrcs (
+    recording_id UUID REFERENCES recordings(id) ON DELETE CASCADE,
+    isrc TEXT NOT NULL,
+    PRIMARY KEY (recording_id, isrc)
+  );
+  CREATE INDEX recording_isrc_lookup ON recording_isrcs(isrc);
+  ALTER TABLE songs ADD COLUMN recording_id UUID;
+  CREATE TEMP TABLE legacy_identity ON COMMIT DROP AS
+    SELECT s.id, CASE WHEN COUNT(DISTINCT lower(src.external_id)) = 1
+      THEN min(lower(src.external_id))::uuid END AS mbid
+    FROM songs s LEFT JOIN song_sources src ON s.id = src.song_id AND src.provider = 'musicbrainz'
+      AND src.external_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    GROUP BY s.id;
+  INSERT INTO recordings(mbid) SELECT DISTINCT mbid FROM legacy_identity WHERE mbid IS NOT NULL;
+  UPDATE songs s SET recording_id = r.id FROM legacy_identity l JOIN recordings r ON r.mbid = l.mbid WHERE l.id = s.id;
+  UPDATE songs SET recording_id = gen_random_uuid() WHERE recording_id IS NULL;
+  INSERT INTO recordings(id) SELECT recording_id FROM songs ON CONFLICT DO NOTHING;
+  ALTER TABLE songs ALTER COLUMN recording_id SET NOT NULL,
+    ADD FOREIGN KEY (recording_id) REFERENCES recordings(id);
+  CREATE INDEX songs_recording ON songs(recording_id);
+  ALTER TABLE song_sources ADD COLUMN identity JSONB;
+  CREATE TABLE provider_artists (
+    provider TEXT NOT NULL, external_id TEXT NOT NULL,
+    artist_id TEXT REFERENCES artists(id) ON DELETE CASCADE,
+    PRIMARY KEY(provider, external_id)
+  );
+  CREATE TABLE provider_releases (
+    provider TEXT NOT NULL, external_id TEXT NOT NULL,
+    album_id TEXT REFERENCES albums(id) ON DELETE CASCADE,
+    PRIMARY KEY(provider, external_id)
+  );
+  `,
+  `
+  CREATE TABLE plugin_jobs (
+    plugin TEXT NOT NULL, key TEXT NOT NULL, bucket TEXT NOT NULL,
+    priority INTEGER NOT NULL, due BIGINT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+    lease UUID, expires BIGINT, error TEXT, failed BOOLEAN NOT NULL DEFAULT FALSE,
+    completed BIGINT, processed INTEGER NOT NULL DEFAULT 0, origin TEXT,
+    PRIMARY KEY(plugin,key)
+  );
+  CREATE INDEX plugin_jobs_ready ON plugin_jobs(plugin,priority DESC,due) WHERE NOT failed;
+  CREATE TABLE plugin_job_groups (
+    plugin TEXT NOT NULL, bucket TEXT NOT NULL, served BIGINT NOT NULL,
+    PRIMARY KEY(plugin,bucket)
+  );
+  `,
+  `
+  CREATE TABLE recording_changes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    created TIMESTAMPTZ NOT NULL DEFAULT now(),
+    reason TEXT NOT NULL,
+    before_state JSONB NOT NULL,
+    after_state JSONB NOT NULL,
+    undone TIMESTAMPTZ
+  );
+  CREATE TABLE reviewed_credits (
+    provider TEXT NOT NULL, external_id TEXT NOT NULL,
+    display_credit TEXT NOT NULL, artists JSONB NOT NULL,
+    PRIMARY KEY(provider, external_id)
+  );
+  `,
 ];
 
 export type Database = SQL;
 
 export async function openDatabase(url: string): Promise<Database> {
   const sql = new SQL(url, { max: 20 });
-  await sql`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied BIGINT NOT NULL)`;
-  const [{ version }] =
-    await sql`SELECT COALESCE(MAX(version), 0)::int AS version FROM schema_migrations`;
-  for (let i = version; i < MIGRATIONS.length; i++) {
-    await sql.begin(async tx => {
+  await sql.begin(async tx => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext('noctis:migrations'))`;
+    await tx`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied BIGINT NOT NULL)`;
+    const [{ version }] =
+      await tx`SELECT COALESCE(MAX(version), 0)::int AS version FROM schema_migrations`;
+    for (let i = version; i < MIGRATIONS.length; i++) {
       await tx.unsafe(MIGRATIONS[i]);
       await tx`INSERT INTO schema_migrations (version, applied) VALUES (${i + 1}, ${Date.now()})`;
-    });
-  }
+    }
+  });
   return sql;
 }

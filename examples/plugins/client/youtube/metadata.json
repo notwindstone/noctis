@@ -1,0 +1,10 @@
+{
+  "name": "YouTube",
+  "version": "0.2.1",
+  "authors": ["Noctis"],
+  "type": "unrestricted",
+  "platforms": ["desktop", "android", "ios"],
+  "description": "Watch and rate YouTube videos, read comments, and browse channels, subscriptions and playlists in Noctis.",
+  "source": "https://github.com/notwindstone/noctis/tree/main/examples/plugins/client/youtube",
+  "categories": ["service"]
+}

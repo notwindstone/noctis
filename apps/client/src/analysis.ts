@@ -159,19 +159,21 @@ function wake() {
 }
 
 // A new song starts out "not heard": until it makes a sound we can read, bars stay canned.
-audioElement.addEventListener("loadstart", () => {
-  heard = false;
-  analysisLive.value = false;
-});
-audioElement.addEventListener("playing", wake);
-// The loop sleeps while paused; let the bars fall instead of freezing mid-air.
-audioElement.addEventListener("pause", () => {
-  for (const consumer of consumers) {
-    consumer.levels.value.fill(0);
-    triggerRef(consumer.levels);
-  }
-});
-document.addEventListener("visibilitychange", wake);
+export function initAnalysis() {
+  audioElement.addEventListener("loadstart", () => {
+    heard = false;
+    analysisLive.value = false;
+  });
+  audioElement.addEventListener("playing", wake);
+  // The loop sleeps while paused; let the bars fall instead of freezing mid-air.
+  audioElement.addEventListener("pause", () => {
+    for (const consumer of consumers) {
+      consumer.levels.value.fill(0);
+      triggerRef(consumer.levels);
+    }
+  });
+  document.addEventListener("visibilitychange", wake);
+}
 
 /** Start analysing the current audio. Call `stop()` on the handle when done. */
 export function useAnalysis(options: AnalysisOptions = {}): AnalysisHandle {

@@ -50,7 +50,7 @@ Leave out what the service can't do; the app hides the feature.
 
 ## Learn the API from the real service
 
-Write a throwaway script next to the plugin (`examples/plugins/<id>/x.tmp.ts`, delete it after) and run it
+Write a throwaway script next to the plugin (`examples/plugins/client/<id>/x.tmp.ts`, delete it after) and run it
 with `bun`; it can use the same npm client (e.g. `youtubei.js`) the plugin bundles, with no app around it.
 Print shapes before mapping them. Findings worth remembering:
 

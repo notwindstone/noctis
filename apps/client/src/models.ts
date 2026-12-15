@@ -145,6 +145,7 @@ export interface CollectionPage {
 }
 
 export interface ArtistPage {
+  indexing?: boolean;
   id: string;
   name: string;
   description?: string;
@@ -186,6 +187,7 @@ export interface SearchFilter {
 }
 
 export interface SearchResult {
+  indexing?: boolean;
   /** For "all": a top result followed by one section per category. */
   sections: Section[];
   /** For a filtered search: a flat list. */

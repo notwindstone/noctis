@@ -259,6 +259,13 @@ export function noctisRoutes(services: Services) {
       return { ...scanners.status(), scanning: true };
     })
 
+    .get("/admin/catalog/identity", async ({ request }) => {
+      await caller(request, "users.manage");
+      return {
+        candidates: await catalog.auditIdentity(),
+        recordings: await catalog.recordingCandidates(),
+      };
+    })
     .get("/admin/users", async ({ request }) => {
       await caller(request, "users.manage");
       const users2 = await accounts.users();

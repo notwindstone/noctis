@@ -6,7 +6,7 @@ import { parseManifest, writePluginArchive } from "@noctis/plugin-core";
 
 import { login, startTestServer, statusOf, wav, type TestServer } from "./helpers";
 
-const LOCAL_LIBRARY = nodePath.join(import.meta.dir, "../../../examples/plugins/local-library");
+const LOCAL_LIBRARY = nodePath.join(import.meta.dir, "../../../examples/plugins/server/local-library");
 
 let server: TestServer;
 let key = "";

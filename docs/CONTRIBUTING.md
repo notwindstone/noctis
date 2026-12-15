@@ -58,7 +58,7 @@ docker compose up -d
 Pack a client or server plugin:
 
 ```sh
-bun run pack-plugin examples/plugins/youtube-music
+bun run pack-plugin examples/plugins/client/youtube-music
 ```
 
 The archive is written to `dist-plugins/`.

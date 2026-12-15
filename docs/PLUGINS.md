@@ -13,10 +13,10 @@ extension system.
 The app ships with no plugins, and so with no services: everything it plays comes from
 a plugin you install. Examples:
 
-- [`examples/plugins/youtube-music`](../examples/plugins/youtube-music) — YouTube Music:
+- [`examples/plugins/client/youtube-music`](../examples/plugins/client/youtube-music) — YouTube Music:
   home, search, library, sign-in and playback. Written in TypeScript with npm packages
   (youtubei.js, BotGuard); see [Building from source](#building-from-source);
-- [`examples/plugins/liquid-glass`](../examples/plugins/liquid-glass) — a theme: an
+- [`examples/plugins/client/liquid-glass`](../examples/plugins/client/liquid-glass) — a theme: an
   iOS-style skin with a Liquid Glass tab bar and mini player (replaces `BottomNav`) and
   CSS that repoints the Material colour roles at Apple's system colours. Glass from
   [@sohumsuthar/liquid-glass](https://www.npmjs.com/package/@sohumsuthar/liquid-glass)'s
@@ -24,29 +24,29 @@ a plugin you install. Examples:
   of a `backdrop-filter` may have `transform`, `will-change`, `contain`, `opacity`
   below 1, or a `mix-blend-mode` descendant in the same stacking context, or it blurs
   nothing;
-- [`examples/plugins/themes`](../examples/plugins/themes) — the theme picker: choose a theme
+- [`examples/plugins/client/themes`](../examples/plugins/client/themes) — the theme picker: choose a theme
   with a live preview, without switching plugins on and off, and customise Noctis itself
   (accent, background, corners, shadows, font). See [Themes](#themes);
-- [`examples/plugins/spotify`](../examples/plugins/spotify) — a real service plugin:
+- [`examples/plugins/client/spotify`](../examples/plugins/client/spotify) — a real service plugin:
   Spotify through the same GraphQL API its web player uses (session from a hidden web
   player on Android, from a sign-in window that loads the web player on desktop;
   operation hashes read from its scripts), playing Spotify's own audio — a clear
   MP3 everywhere, and the DRM-protected MP4/FLAC its web player plays (Widevine through
   the player's `StreamInfo.drm`) where the device can decrypt;
-- [`examples/plugins/bandcamp`](../examples/plugins/bandcamp) — Bandcamp without an
+- [`examples/plugins/client/bandcamp`](../examples/plugins/client/bandcamp) — Bandcamp without an
   account: artist discographies, albums, tracks and tag-based discovery, streamed
   through the signed MP3 URLs the web player's embed page carries (that page is the
   one Bandcamp surface with no bot wall). Search leans on tag lookup because
   bandcamp.com's own search page serves a "Client Challenge" to non-browsers;
-- [`examples/plugins/lyrics`](../examples/plugins/lyrics) — synced lyrics in the player with
+- [`examples/plugins/client/lyrics`](../examples/plugins/client/lyrics) — synced lyrics in the player with
   several sources (LRCLIB, NetEase, QQ Music, Musixmatch, SimpMusic, Paxsenix, Genius, your own files), Apple
   Music-style animation, translation and romanization. It replaces `PlayerArt` (the cover)
   and exposes `Noctis.lyrics` for other plugins to add sources;
-- [`examples/plugins/tray-play-pause`](../examples/plugins/tray-play-pause) — desktop: a click
+- [`examples/plugins/client/tray-play-pause`](../examples/plugins/client/tray-play-pause) — desktop: a click
   on the tray icon plays or pauses, a double click opens Noctis (the `onTrayClick` hook);
-- [`examples/plugins/offline-wave`](../examples/plugins/offline-wave) — downloads a batch of
+- [`examples/plugins/client/offline-wave`](../examples/plugins/client/offline-wave) — downloads a batch of
   songs around what you play, through `Noctis.libs.offline`;
-- [`examples/plugins/demo-source`](../examples/plugins/demo-source):
+- [`examples/plugins/client/demo-source`](../examples/plugins/client/demo-source):
 a fake "demo" streaming service with a hook, a song-menu action, a settings page and a
 screen.
 
@@ -154,10 +154,10 @@ calls the default export of `src/index.ts` with `scopedThis`. `vue` and
 (`Noctis.packages.vue` and `Noctis.packages.capacitor`). Reach the app itself through
 `window.__NOCTIS__` (the same object as `scopedThis.Noctis`); `import type` from the
 app's `apps/client/src/` is fine, since types are erased. See
-[`examples/plugins/youtube-music/src/host.ts`](../examples/plugins/youtube-music/src/host.ts).
+[`examples/plugins/client/youtube-music/src/host.ts`](../examples/plugins/client/youtube-music/src/host.ts).
 
 ```sh
-bun run pack-plugin examples/plugins/youtube-music   # dist-plugins/youtube-music.noctis
+bun run pack-plugin examples/plugins/client/youtube-music   # dist-plugins/youtube-music.noctis
 ```
 
 ## How code runs
@@ -491,7 +491,7 @@ Plugin.subscribe('hook::onTrayClick::before', () => ({ status: 'stop' }))
 
 Noctis itself adds "Add to liked songs" / "Remove from liked songs" for the song that plays.
 Call `remove()` when the plugin is disabled. Items only show while "Minimize to tray" is on.
-[`tray-play-pause`](../examples/plugins/tray-play-pause) is a complete example (it also tells a single click from a double click).
+[`tray-play-pause`](../examples/plugins/client/tray-play-pause) is a complete example (it also tells a single click from a double click).
 
 ## Play from
 
@@ -600,7 +600,7 @@ with `h()` (render functions) or ship pre-compiled ones.
 
 Noctis has no theme API of its own: the app's CSS is written against tokens
 (`--md-sys-color-*`, `--md-sys-shape-*`, `--md-sys-elevation-*`), and any plugin can override
-them. The [`themes`](../examples/plugins/themes) plugin adds the picker, and a theme joins
+them. The [`themes`](../examples/plugins/client/themes) plugin adds the picker, and a theme joins
 it by depending on that plugin and registering instead of turning itself on:
 
 ```js

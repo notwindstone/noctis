@@ -1,0 +1,10 @@
+{
+  "name": "Catalog Totals",
+  "version": "1.0.1",
+  "type": "unrestricted",
+  "authors": ["Noctis"],
+  "platforms": ["*"],
+  "description": "Shows the connected Noctis server's total songs, artists and albums in Settings.",
+  "source": "https://github.com/notwindstone/noctis/tree/main/examples/plugins/client/catalog-totals",
+  "categories": ["utility"]
+}

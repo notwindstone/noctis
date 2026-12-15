@@ -13,7 +13,7 @@ import {
 
 import { startTestServer, statusOf, type TestServer } from "./helpers";
 
-const EXAMPLE = nodePath.join(import.meta.dir, "../../../examples/plugins/play-stats");
+const EXAMPLE = nodePath.join(import.meta.dir, "../../../examples/plugins/server/play-stats");
 
 let server: TestServer;
 const STATS = "play-stats@1.0.0";

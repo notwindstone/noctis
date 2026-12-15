@@ -1,4 +1,5 @@
 import type { Database } from "../db";
+import { PluginJobs } from "./jobs";
 
 /**
  * Per-plugin key/value storage in PostgreSQL, like the client's Plugin.storage but
@@ -10,6 +11,7 @@ export class PluginStorage {
   forPlugin(plugin: string) {
     const sql = this.sql;
     return {
+      jobs: new PluginJobs(sql, plugin),
       async get<T>(key: string, fallback?: T): Promise<T | undefined> {
         const [row] =
           await sql`SELECT value FROM plugin_data WHERE plugin = ${plugin} AND key = ${key}`;

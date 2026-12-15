@@ -30,7 +30,7 @@ export async function createServices(config: ServerConfig) {
   const providers = new Providers();
   const scanners = new Scanners();
   const media = new Media(catalog, providers, hooks);
-  const recommender = new Recommender(catalog, hooks);
+  const recommender = new Recommender(catalog, hooks, config.recommendationUrl);
   const subsonic = new SubsonicRegistry();
 
   /** The guest "user", when guest access is on: the guests group's permissions, no account. */

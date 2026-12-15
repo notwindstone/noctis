@@ -11,10 +11,12 @@ export function songToChild(row: SongRow) {
   return {
     id: row.id,
     parent: row.album_id,
+    musicBrainzId: row.mbid ?? undefined,
+    isrc: row.isrcs,
     isDir: false,
     title: row.title,
     album: row.album_name,
-    artist: row.artist_name,
+    artist: row.display_artist ?? row.artist_name,
     track: row.track ?? undefined,
     year: row.year ?? undefined,
     genre: row.genre ?? undefined,
@@ -38,8 +40,8 @@ export function songToChild(row: SongRow) {
     mediaType: "song",
     isVideo: false,
     // OpenSubsonic
-    displayArtist: row.artist_name,
-    artists: [{ id: row.artist_id, name: row.artist_name }],
+    displayArtist: row.display_artist ?? row.artist_name,
+    artists: [{ id: row.artist_id, name: row.artist_name }, ...row.additional_artists],
     genres: row.genre ? [{ name: row.genre }] : [],
     moods: row.tags,
   };

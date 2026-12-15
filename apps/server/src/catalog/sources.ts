@@ -43,6 +43,7 @@ export interface SongSource {
 }
 
 export interface SongSources {
+  recordingId: string;
   song: ReturnType<typeof songToChild>;
   /** The server's default stream (its best source), or null if it can't stream any. */
   stream: string | null;
@@ -95,6 +96,7 @@ export class Sources {
     const after = await this.hooks.run<SongSource[]>("onSources", "after", result);
     const final = after.stopped ? after.response : result.sources;
     return {
+      recordingId: song.recording_id,
       song: songToChild(song),
       stream: final.some(source => source.stream) ? `/rest/stream?id=${id}` : null,
       sources: final,

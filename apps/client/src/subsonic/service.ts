@@ -23,7 +23,7 @@ import { serverPlaylistItem } from "../playlists";
 import { hookRegistry } from "../plugins/hooks";
 import { writeLog } from "../plugins/log";
 import { findPlugin } from "../plugins/store";
-import { audioQuality } from "../preferences";
+import { audioQuality, searchUpstream } from "../preferences";
 import { handshake, serverKind, serverRequest, serverStatus, serverUrl } from "../server";
 import { request as serviceRequest } from "../services/api";
 import { defineService, removeService, services } from "../services/registry";
@@ -53,13 +53,20 @@ import {
 
 export const SERVICE_ID = "noctis-server";
 
-const artistsOf = (child: SubsonicPayload): ArtistRef[] =>
-  Array.isArray(child.artists) && child.artists.length > 0
+const artistsOf = (child: SubsonicPayload): ArtistRef[] => {
+  if (
+    child.artists?.length === 1 &&
+    child.displayArtist &&
+    child.displayArtist !== child.artists[0].name
+  )
+    return [{ id: child.artists[0].id, name: child.displayArtist }];
+  return Array.isArray(child.artists) && child.artists.length > 0
     ? child.artists.map((artist: { id?: string; name: string }) => ({
         id: artist.id,
         name: artist.name,
       }))
     : [{ id: child.artistId, name: child.artist ?? child.displayArtist ?? "Unknown artist" }];
+};
 
 export function toSong(child: SubsonicPayload): Song {
   return {
@@ -418,7 +425,7 @@ const service: ServiceDefinition = {
       { id: "albums", label: "Albums" },
       { id: "artists", label: "Artists" },
     ],
-    async query({ query, type }) {
+    async query({ query, type, refresh }) {
       const counts =
         type === "all"
           ? { songCount: 20, albumCount: 12, artistCount: 12 }
@@ -427,7 +434,18 @@ const service: ServiceDefinition = {
               albumCount: type === "albums" ? 100 : 0,
               artistCount: type === "artists" ? 100 : 0,
             };
-      const body = await subsonic("search3", { query, ...counts });
+      const body = await subsonic("search3", {
+        query,
+        ...counts,
+        ...(serverKind.value === "noctis"
+          ? {
+              noctisProgressive: 1,
+              noctisRefresh: refresh ? 1 : undefined,
+              noctisLocal: searchUpstream.value ? undefined : 1,
+            }
+          : {}),
+      });
+      const indexing = body.noctisIndexing === true;
       const songs = list<SubsonicPayload>(body.searchResult3?.song).map(track => toSong(track));
       const albums = list<SubsonicPayload>(body.searchResult3?.album).map(album => toAlbum(album));
       const artists = list<SubsonicPayload>(body.searchResult3?.artist).map(artist =>
@@ -435,11 +453,13 @@ const service: ServiceDefinition = {
       );
       if (type !== "all")
         return {
+          indexing,
           sections: [],
           items: type === "songs" ? songs : type === "albums" ? albums : artists,
           hasMore: false,
         };
       return {
+        indexing,
         sections: [
           ...section("songs", "Songs", songs, "list"),
           ...section("albums", "Albums", albums),
@@ -492,12 +512,19 @@ const service: ServiceDefinition = {
 
   artists: {
     async get({ id }) {
-      const { artist } = await subsonic("getArtist", { id });
-      const top = await subsonic("getTopSongs", { artist: artist.name, count: 10 }).catch(
-        () => null,
-      );
+      const noctis = serverKind.value === "noctis";
+      const { artist, noctisIndexing } = await subsonic("getArtist", {
+        id,
+        noctisProgressive: noctis ? 1 : undefined,
+      });
+      const top = await subsonic("getTopSongs", {
+        artist: artist.name,
+        artistId: noctis ? id : undefined,
+        count: 10,
+      }).catch(() => null);
       return {
         id,
+        indexing: noctisIndexing === true,
         name: artist.name,
         thumbnail: coverUrl(artist.coverArt),
         sections: [

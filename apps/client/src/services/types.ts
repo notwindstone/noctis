@@ -49,7 +49,7 @@ export interface ServiceDefinition {
   search?: {
     /** Filter chips; "all" (sections) is always offered first. */
     filters?: SearchFilter[];
-    query(input: { query: string; type: SearchType }): Promise<SearchResult>;
+    query(input: { query: string; type: SearchType; refresh?: boolean }): Promise<SearchResult>;
     /** The next page of the last filtered search. */
     more?(input: { query: string; type: SearchType }): Promise<{ items: Item[]; hasMore: boolean }>;
     suggestions?(input: { input: string }): Promise<Suggestions>;

@@ -5,6 +5,7 @@ import { registerAccount } from "../accounts";
 import { defineSection, group, type SettingsRowDef } from "../plugins/rows";
 import { enablePlugin } from "../plugins/runtime";
 import { approvedHashes, findPlugin } from "../plugins/store";
+import { searchUpstream } from "../preferences";
 import {
   connect,
   disconnect,
@@ -146,6 +147,24 @@ export function defineServerSettings() {
           },
           chevron: true,
           onClick: promptAddress,
+        },
+        {
+          id: "search-upstream",
+          title: "Search connected music services",
+          icon: "search",
+          description:
+            "Allow the Noctis server to forward searches to its indexing plugins and add matches to the shared catalog.",
+          get hidden() {
+            return serverKind.value !== "noctis";
+          },
+          toggle: {
+            get value() {
+              return searchUpstream.value;
+            },
+            set(value: boolean) {
+              searchUpstream.value = value;
+            },
+          },
         },
         {
           id: "status",

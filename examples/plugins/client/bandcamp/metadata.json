@@ -1,0 +1,10 @@
+{
+  "name": "Bandcamp",
+  "version": "1.0.4",
+  "authors": ["Noctis"],
+  "type": "unrestricted",
+  "platforms": ["*"],
+  "description": "Bandcamp: artists' discographies, albums, tracks and tag-based discovery, streaming anonymously the way the web player's embed does. No account needed; bought-and-paid music needs none either. Search uses Bandcamp’s JSON endpoint through the Bandcamp Indexer on a connected Noctis server.",
+  "source": "https://github.com/notwindstone/noctis/tree/main/examples/plugins/client/bandcamp",
+  "categories": ["service"]
+}

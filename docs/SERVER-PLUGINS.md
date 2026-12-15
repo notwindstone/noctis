@@ -25,12 +25,7 @@ system, [`packages/plugin-core`](../packages/plugin-core):
 
 ## Running a server
 
-```sh
-docker compose up -d                                   # PostgreSQL and Redis
-bun run pack-plugin examples/plugins/local-library     # files on the server, as a plugin
-mkdir -p apps/server/data/plugins && cp dist-plugins/local-library.noctis apps/server/data/plugins/
-NOCTIS_ADMIN_USER=admin NOCTIS_ADMIN_PASSWORD=change-me LOCAL_LIBRARY_DIRS=~/Music bun run dev:server
-```
+Follow the [server quick start](../README.md#quick-start) to start PostgreSQL, Redis and Noctis.
 
 - **Admin account:** created on the first start, in the `admins` group.
 - **Noctis client:** **Settings → Server**. Enter the address, then sign in under
@@ -50,9 +45,9 @@ The server keeps its own music database. Songs come from plugins:
 - **local files**, from the local-library plugin;
 - **services**, which plugins index with `Noctis.catalog.upsertSong(…)`.
 
-A song found in several places becomes **one song with several sources**: ids are
-derived from artist, album and title. Each source records its codec, bitrate, sample
-rate and whether it's lossless. Two kinds of client use those sources differently:
+A song is a release listing linked to a recording. Multiple listings may share playback
+sources through that recording. Each source records codec, bitrate, sample rate and lossless status.
+Two kinds of client use those sources differently:
 
 - **OpenSubsonic clients** play `/rest/stream`. The server streams the best source it
   can play: lossless first, then by bitrate. It honours Range, so seeking works.
@@ -174,40 +169,73 @@ export default async function ({ Plugin, Noctis }) {
 
 ### An indexer: the MusicBrainz plugin
 
-[`examples/plugins/musicbrainz`](../examples/plugins/musicbrainz) fills the catalog with
+[`examples/plugins/server/musicbrainz`](../examples/plugins/server/musicbrainz) fills the catalog with
 what MusicBrainz knows (titles, artists, albums, track numbers, years, tags, Cover Art
 Archive covers) and no audio. Its provider has no `stream()`, so `GET /api/noctis/v1/providers`
 lists it with `streams: false`. Noctis clients play its songs with their own services:
 the server says it has no audio, and the client falls back to a match on YouTube Music,
 SoundCloud… (see "Finding a song on your service" in PLUGINS.md).
-- **On search:** an OpenSubsonic `search3`/`search2` of three letters or more also searches
-  MusicBrainz, and waits for it up to `MUSICBRAINZ_SEARCH_TIMEOUT_MS` (2500). The
-  query is read as "artist title" in either order. Results prefer official studio
-  releases over live albums, compilations, covers and remixes. A query is looked up at
-  most once a week. `MUSICBRAINZ_INDEX_SEARCHES=false` turns this off.
-- **On request:** `POST /api/plugins/musicbrainz/import { "release": "<MBID>" }` or
-  `{ "artist": "<MBID>" }` (an artist's official studio albums, in the background). It
-  needs the `musicbrainz.import` permission, which admins have. `GET …/status` shows
-  progress.
-- **Politely:** one request a second, with back-off on 503. Set `MUSICBRAINZ_CONTACT` to a
-  URL or e-mail for your instance; it goes in the User-Agent, as MusicBrainz asks.
+See [MusicBrainz setup](../README.md#musicbrainz) for import options.
 
-A song MusicBrainz knows with the same artist, album and title as a file or another
-service's song becomes the same catalog song, with its MusicBrainz id as one more source.
+Pass `identity` to `upsertSong` when available. Use `recordingMbid` for a MusicBrainz
+recording, `isrcs` for recording codes and `releaseId` for the provider edition. Supply
+`artistId`, `albumArtistId` and `additionalArtistIds` in credit order. Keep `ownerId` and
+`labelId` separate from performer credits. Supply stable case-sensitive `source.externalId`
+values. Use `{ matchSource: true }` as the second argument for source-based updates.
+See [recording matching](RECOMMENDATIONS.md#song-identity).
+
+For persistent crawling use `Plugin.storage.jobs`. Enqueue items with a unique key per plugin,
+a bucket for fair scheduling, priority and origin. Claim a lease before processing, renew it
+during long imports and finish with the processed count and next rescan time. Release failed
+jobs with a message and optional retry time. See [the API](../apps/server/src/plugins/jobs.ts)
+and [Bandcamp](../examples/plugins/server/bandcamp-indexer/src/server.ts) for usage.
+OpenSubsonic search and artist requests can opt into `noctisProgressive`. While
+`noctisIndexing` is true, use `noctisRefresh` to check for results without starting another
+lookup. `noctisLocal` suppresses connected indexer lookups.
 
 The catalog's own search matches each word of a query against the title, the artist or
 the album, so "queen bohemian rhapsody" finds the song.
 
+### Review catalog identities
+
+`GET /api/noctis/v1/admin/catalog/identity` requires `users.manage`. The `candidates` array
+lists ambiguous credits, missing evidence and shared or conflicting links with reference counts.
+The `recordings` array groups distinct recordings by artist ID and case-insensitive title.
+Check the listed album, duration, MBID, ISRCs and upstream release notes. Punctuation and
+duration alone are insufficient evidence.
+
+Run the operator tools from the checkout with `NOCTIS_DATABASE_URL` set explicitly. Back up
+and rehearse on an isolated restore first. Commands preview inside a rolled-back transaction.
+Append `--apply` to commit. They briefly lock catalog writes.
+
+```sh
+bun scripts/recording-review.ts merge FROM_UUID INTO_UUID "verified same master"
+bun scripts/recording-review.ts split FROM_UUID "verified live edition" SONG_ID
+bun scripts/recording-review.ts undo CHANGE_UUID
+```
+
+Merge moves all listings from the first recording to the second. Keep an existing MBID on the
+destination. Split takes one or more song IDs and requires at least one listing to stay behind.
+The journal records the reason, membership and evidence. Use the committed change UUID for undo.
+Undo refuses stale changes. Song IDs and playlist entries stay in place.
+
+`bun scripts/bandcamp-review.ts PLAN.json` handles legacy listings that combined provider links.
+The operator supplies `artists` and `releases` maps from provider IDs to existing Noctis IDs
+and a `tracks` array. Each entry supplies the expected `songId` and a verified `song`
+(`SongInput`). Optional ordered `credits` entries contain canonical `id` and `name`.
+They apply again only when the provider track ID and raw display credit still match.
+Put entries with `split: true` first to move one link of a shared pair to a separate edition.
+Include the retained listing too. Verify both releases, source IDs, saved references and the
+second run before rollout. This batch uses the database backup for rollback. The recording
+journal covers only the separate recording command.
+
 ### Local files: the local-library plugin
 
-[`examples/plugins/local-library`](../examples/plugins/local-library) scans the
+[`examples/plugins/server/local-library`](../examples/plugins/server/local-library) scans the
 directories an admin chooses, reads tags with music-metadata, and streams the files with
 Range support.
-- **Choosing directories:**
-  - `LOCAL_LIBRARY_DIRS` (separated by `:`) on its first start;
-  - later, `PUT /api/plugins/local-library/directories { "directories": […] }`, which
-    needs the `local-library.manage` permission (admins have it).
-- **Rescans:** OpenSubsonic `startScan`, or `POST /api/plugins/local-library/scan`.
+See [Local Library setup](../README.md#local-library) for directories and scans.
+
 - **Privacy:** source ids are a directory hash plus a relative path, so server paths
   never reach clients.
 
@@ -277,8 +305,8 @@ OpenSubsonic has no recommendation API beyond `getSimilarSongs` and `getTopSongs
 recommendations live at `GET /api/noctis/v1/recommendations?seed=&limit=&context=`. They also
 back `getSimilarSongs2`.
 
-The built-in algorithm is a placeholder: co-listening, then shared artist, genre, tags and
-era, then random songs. Today a plugin can change it with `onRecommend`, and set tags
+The server uses co-listening, shared artist, genre, tags, era and random songs. An
+[optional HTTP model](RECOMMENDATIONS.md#connect-a-model-today) ranks distinct recordings. Today a plugin can change it with `onRecommend`, and set tags
 with `catalog.setTags`.
 
 The design for what comes next is in [RECOMMENDATIONS.md](RECOMMENDATIONS.md):
@@ -384,7 +412,6 @@ Settings come from environment variables; see `apps/server/.env.example`.
 | `NOCTIS_MAX_BODY_BYTES` | `1048576` | Largest request body |
 | `NOCTIS_WEB_CLIENT` | `true` | Serve the browser client at `/` |
 | `NOCTIS_WEB_CLIENT_DIR` | `apps/client/dist` | Which build to serve (run `bun run build:web` first) |
-| `LOCAL_LIBRARY_DIRS` | none | The local-library plugin's first directories |
 
 ## Not there yet
 
@@ -394,7 +421,7 @@ Settings come from environment variables; see `apps/server/.env.example`.
   reverse proxy.
 - **No admin UI.** The admin API exists, but plugins can't be enabled, disabled or
   reloaded without a restart.
-- **Recommendations and AI** are designed but not built: AI providers, job queue, song
-  identity and the rate-limited HTTP layer ([RECOMMENDATIONS.md](RECOMMENDATIONS.md)).
+- **Remaining AI work** includes the provider registry, worker scheduling and the shared
+  rate-limited HTTP layer ([RECOMMENDATIONS.md](RECOMMENDATIONS.md)).
 - **Some OpenSubsonic parts are missing:** shares, podcasts, internet radio, lyrics.
   Plugins can add them as extensions.

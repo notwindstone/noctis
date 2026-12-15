@@ -17,13 +17,13 @@
     "noEmit": true,
     "types": ["vite/client"]
   },
-  "exclude": ["../../examples/plugins/*/src/server.ts"],
   "include": [
     "src/**/*.ts",
     "src/**/*.d.ts",
     "src/**/*.vue",
-    "../../examples/plugins/*/src/**/*.ts",
-    "../../examples/plugins/*/src/**/*.vue",
+    "../../examples/plugins/client/*/src/**/*.ts",
+    "../../examples/plugins/client/*/src/**/*.vue",
+    "../../examples/plugins/server/*/src/index.ts",
     "vite.config.ts",
     "capacitor.config.ts"
   ]

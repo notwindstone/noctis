@@ -1,6 +1,6 @@
 ---
 name: noctis-server-plugin
-description: Write or change a Noctis server plugin (side "server" or "both"): custom routes under /api/plugins/<id>, catalog indexers, audio providers, OpenSubsonic extensions, permissions, storage, server hooks. Use for anything in apps/server/src/plugins or examples/plugins/{local-library,musicbrainz,play-stats}.
+description: Write or change a Noctis server plugin (side "server" or "both"): custom routes under /api/plugins/<id>, catalog indexers, audio providers, OpenSubsonic extensions, permissions, storage, server hooks. Use for anything in apps/server/src/plugins or examples/plugins/server/{local-library,musicbrainz,play-stats}.
 ---
 
 # Noctis server plugins
@@ -14,7 +14,7 @@ install API. Client basics are in [noctis-plugin-dev](../noctis-plugin-dev/SKILL
 `metadata.json`: `"side": "server" | "both"`, semver `version` (required for these sides), optional
 `dependencies`, `platforms` (for the client half), `client: { required, versions }` for `"both"`.
 Code: `src/server.ts` (built with Bun; `elysia` is left to the server) or `server.js`; a "both" plugin also has
-`index.js`/`src/index.ts` for the app. Pack with `bun run pack-plugin examples/plugins/<id>`.
+`index.js`/`src/index.ts` for the app. Pack with `bun run pack-plugin examples/plugins/server/<id>`.
 
 ```ts
 export default async function ({ Plugin, Noctis }) {

@@ -92,7 +92,9 @@ This also answers part of the copyright question below. Users who connect their 
 services play from their own accounts, and the server only needs to stream what a
 provider plugin on it can legitimately serve.
 
-### Recommendations and AI (designed, not built yet)
+### Recommendations and AI
+
+The server groups listings by recording. A configurable HTTP service can rank its recommendation candidates.
 
 The plan:
 - gather songs from across the internet;
@@ -121,7 +123,7 @@ The agreed design is in [RECOMMENDATIONS.md](RECOMMENDATIONS.md). In short:
 **The models and recommendation logic are for the project's author and other
 contributors to build**, on that design. What's there now is the plumbing:
 - a `tags` field per song;
-- a simple placeholder recommender;
+- built-in recommendations with optional external ranking;
 - `/api/noctis/v1/recommendations`, which also backs OpenSubsonic's `getSimilarSongs2`;
 - the `onRecommend` hook.
 
@@ -191,6 +193,22 @@ Storing music on the server and distributing it is piracy. Ideas so far:
   - request size limits;
   - client plugins verified against the hashes the server announces.
 - **Still needed:** rate limiting, and an admin UI.
+
+## Catalog roadmap
+
+1. Review ambiguous credits and recordings as evidence becomes available. Preserve existing
+   song IDs and distinguish live versions, remasters, collaborators and label ownership.
+2. Extend Bandcamp discovery with pagination, genre and tag feeds, new releases and
+   verified label and contributor links. Show coverage per artist and support targeted
+   retries. Test rate limits, queue migration, long imports and automatic refresh of
+   search and artist pages beyond the first batch.
+3. Build a personal library for saved recordings, chosen editions and preferred sources.
+   Keep stars, playlists and unavailable entries when the shared catalog changes.
+4. Evaluate ListenBrainz similarity and Spotify metadata access. Keep automatic SoundCloud
+   indexing opt-in.
+5. Extend the optional HTTP ranker with a shared task contract, a provider registry,
+   authenticated workers and versioned results. Keep the built-in fallback. See the
+   [recommendation roadmap](RECOMMENDATIONS.md#roadmap).
 
 ## Where things are
 

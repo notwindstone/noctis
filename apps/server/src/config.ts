@@ -34,6 +34,7 @@ export interface ServerConfig {
   guestAccess: boolean;
   /** The browser client at "/": its build directory, or null when turned off. */
   webClient: string | null;
+  recommendationUrl?: string;
 }
 
 const flag = (value: string | undefined, fallback: boolean) =>
@@ -42,6 +43,7 @@ const flag = (value: string | undefined, fallback: boolean) =>
 export function loadConfig(env: Record<string, string | undefined> = process.env): ServerConfig {
   const dataDir = path.resolve(env.NOCTIS_DATA_DIR ?? "data");
   return {
+    recommendationUrl: env.NOCTIS_RECOMMENDATION_URL?.replace(/\/+$/, "") || undefined,
     name: env.NOCTIS_NAME ?? "Noctis",
     port: Number(env.NOCTIS_PORT ?? 4747),
     hostname: env.NOCTIS_HOST ?? "0.0.0.0",

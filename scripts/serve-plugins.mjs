@@ -15,6 +15,7 @@ import { networkInterfaces } from "node:os";
 import nodePath from "node:path";
 
 import {
+  exampleGroups,
   indexEntry,
   packPlugin,
   pluginFolders,
@@ -51,9 +52,8 @@ async function pack(folder) {
 for (const folder of pluginFolders(root)) await pack(folder);
 writeAll();
 
-function changed(name) {
-  if (!name || name.startsWith(".") || name === "node_modules") return;
-  queue.add(nodePath.join(root, name));
+function changed(folder) {
+  queue.add(folder);
   clearTimeout(timer);
   // Editors write in bursts.
   timer = setTimeout(async () => {
@@ -79,19 +79,48 @@ function newest(dir) {
 }
 
 try {
-  watch(root, { recursive: true }, (_event, file) => file && changed(file.split(nodePath.sep)[0]));
+  watch(root, { recursive: true }, (_event, file) => {
+    if (!file) return;
+    const parts = file.split(nodePath.sep);
+    if (parts.some(part => part.startsWith(".") || part === "node_modules")) return;
+    if (parts.length === 1 && nodePath.extname(file) === ".ts") {
+      for (const folder of pluginFolders(root)) changed(folder);
+      return;
+    }
+    const level = exampleGroups.has(parts[0]) ? 2 : 1;
+    if (parts.length >= level) changed(nodePath.join(root, ...parts.slice(0, level)));
+  });
 } catch (error) {
   // Out of file watchers (Linux's inotify limit) or no recursive watching: look at the files instead.
   console.warn(
     `Can't watch files (${error.code ?? error.message}); checking for changes every second instead.`,
   );
   const seen = new Map(pluginFolders(root).map(folder => [folder, newest(folder)]));
+  const sharedNewest = () =>
+    readdirSync(root, { withFileTypes: true })
+      .filter(entry => entry.isFile() && !entry.name.startsWith(".") && entry.name.endsWith(".ts"))
+      .reduce(
+        (latest, entry) => Math.max(latest, statSync(nodePath.join(root, entry.name)).mtimeMs),
+        0,
+      );
+  let sharedTime = sharedNewest();
   setInterval(() => {
-    for (const folder of pluginFolders(root)) {
+    const folders = pluginFolders(root);
+    const latestShared = sharedNewest();
+    if (sharedTime !== latestShared) {
+      sharedTime = latestShared;
+      for (const folder of folders) changed(folder);
+    }
+    for (const folder of seen.keys()) {
+      if (folders.includes(folder)) continue;
+      seen.delete(folder);
+      changed(folder);
+    }
+    for (const folder of folders) {
       const time = newest(folder);
       if (time !== seen.get(folder)) {
         seen.set(folder, time);
-        changed(nodePath.basename(folder));
+        changed(folder);
       }
     }
   }, 1000);

@@ -11,16 +11,16 @@ rather than guessing an API. This skill is the working method and the traps.
 ## Shape of a plugin
 
 ```
-examples/plugins/<id>/
+examples/plugins/client/<id>/
   metadata.json        name, type "unrestricted", version, platforms, description, source, categories
   src/index.ts         default export (scope: PluginScope) => void   (or a plain index.js)
-  src/host.ts          copy from examples/plugins/offline-wave/src/host.ts (types + `Noctis`)
+  src/host.ts          copy from examples/plugins/client/offline-wave/src/host.ts (types + `Noctis`)
 ```
 
 - The **folder name is the plugin id** (and the archive name); `Plugin.storage` and logs are keyed by it.
 - `platforms`: `["*"]` by default; `["desktop"]`, `["android"]`… when it needs that app. The app refuses
   to install a plugin made for another platform.
-- Use `bun run pack-plugin examples/plugins/<id>` to write `dist-plugins/<id>.noctis`. The
+- Use `bun run pack-plugin examples/plugins/client/<id>` to write `dist-plugins/<id>.noctis`. The
   [packer script](scripts/pack-plugin.mjs) uses the Noctis workspace dependencies. Run
   `bun run typecheck` to check the plugin.
 
@@ -78,7 +78,7 @@ never hard-coded elements for things the registry provides. Download songs only 
 
 ## Verify before you hand it over
 
-1. `bun run typecheck` and `bun run pack-plugin examples/plugins/<id>`.
+1. `bun run typecheck` and `bun run pack-plugin examples/plugins/client/<id>`.
 2. Put pure logic (parsers, matching) in a file that does **not** import `./host` so `bun` can run it
    directly; `host.ts` reads `window.__NOCTIS__` at import time and fails outside the app.
 3. Drive it in a real page. Headless Chromium + Playwright (`npm i playwright` in a scratch directory outside the repo; use an installed Chromium via `executablePath`, `--disable-blink-features=AutomationControlled` for YouTube) against
