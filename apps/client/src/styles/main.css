@@ -2248,31 +2248,38 @@ h3 {
   color: var(--md-sys-color-on-primary);
 }
 
-.volume-bar {
+.volume-bar,
+.volume-level {
   display: flex;
-  flex: none;
   align-items: center;
   gap: 4px;
+}
+
+.volume-bar {
+  flex: none;
   padding: 0 20px 0 8px;
 }
 
-.volume-bar input {
+.volume-level,
+.volume-level input {
   flex: 1;
   min-width: 0;
+}
+
+.volume-level input {
   height: 44px;
   margin: 0;
   accent-color: var(--md-sys-color-primary);
   cursor: pointer;
 }
 
-.volume-bar span {
+.volume-level span {
   width: 5ch;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-.mini-player .volume-bar,
-.full-player-bar .volume-bar {
+.volume-popup {
   display: none;
 }
 
@@ -2281,15 +2288,67 @@ h3 {
     display: none;
   }
 
-  .mini-player .volume-bar,
-  .full-player-bar .volume-bar {
-    display: flex;
-    width: 184px;
-    padding: 0 10px 0 0;
+  /* Let the volume control extend above the mini player. */
+  .mini-player {
+    overflow: visible;
+    contain: size layout style;
   }
 
-  .full-player-source {
-    padding-left: 188px;
+  .full-player-seek {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .full-player-seek > .seek {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .volume-popup {
+    position: relative;
+    display: flex;
+    padding: 0;
+  }
+
+  .volume-popup .volume-level {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    opacity: 0;
+    pointer-events: none;
+    flex-direction: column-reverse;
+    gap: 8px;
+    padding: 12px 6px;
+    border-radius: var(--md-sys-shape-lg);
+    background: var(--md-sys-color-surface-container-high);
+    box-shadow: var(--md-sys-elevation-2);
+    transform: translateX(-50%);
+  }
+
+  /* Keep the popup open as the pointer crosses the gap. */
+  .volume-popup .volume-level::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 -6px;
+  }
+
+  .volume-popup:is(:hover, :has(:focus-visible), :has(input:active)) .volume-level {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .volume-popup input {
+    flex: none;
+    width: 44px;
+    height: clamp(80px, 18dvh, 132px);
+    writing-mode: vertical-lr;
+    direction: rtl;
+  }
+
+  .volume-popup span {
+    text-align: center;
   }
 }
 
@@ -2487,7 +2546,7 @@ h3 {
 @media (min-width: 600px) and (orientation: portrait) {
   .full-player-art,
   .full-player-meta,
-  .full-player > .seek {
+  .full-player > .full-player-seek {
     width: 100%;
     max-width: 520px;
     margin-right: auto;
@@ -3665,7 +3724,7 @@ h3 {
   }
 
   .full-player > .full-player-meta,
-  .full-player > .seek,
+  .full-player > .full-player-seek,
   .full-player > .full-player-controls,
   .full-player > .full-player-actions {
     grid-column: 2;
@@ -3675,7 +3734,7 @@ h3 {
     grid-row: 2;
   }
 
-  .full-player > .seek {
+  .full-player > .full-player-seek {
     grid-row: 3;
   }
 

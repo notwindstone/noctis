@@ -567,7 +567,6 @@ function onContextmenu(event: MouseEvent) {
               <span class="type-label-small">Playing from</span>
               <strong class="type-label-large">{{ queueTitle || "Your queue" }}</strong>
             </div>
-            <C.VolumeBar />
             <button class="icon-button" type="button" aria-label="More options" @click="openMenu">
               <C.MIcon name="more" />
             </button>
@@ -607,14 +606,18 @@ function onContextmenu(event: MouseEvent) {
             </button>
           </div>
 
-          <C.SeekBar
-            v-if="!isStationNow"
-            :position="position"
-            :duration="duration"
-            :buffered="bufferedEnd"
-            :marks="chapters.map(chapter => chapter.start)"
-            @seek="seek"
-          />
+          <div class="full-player-seek">
+            <C.SeekBar
+              v-if="!isStationNow"
+              :position="position"
+              :duration="duration"
+              :buffered="bufferedEnd"
+              :marks="chapters.map(chapter => chapter.start)"
+              @seek="seek"
+            />
+
+            <C.VolumeBar popup />
+          </div>
 
           <div class="full-player-controls">
             <button
@@ -725,7 +728,7 @@ function onContextmenu(event: MouseEvent) {
       <button class="icon-button" type="button" aria-label="Next" @click="onNext">
         <C.MIcon name="next" filled />
       </button>
-      <C.VolumeBar />
+      <C.VolumeBar popup />
       <span
         class="mini-progress"
         :style="{ transform: `scaleX(${progress})` }"
