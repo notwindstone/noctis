@@ -1,0 +1,11 @@
+{
+  "name": "Songlink",
+  "version": "1.0.0",
+  "authors": ["Noctis"],
+  "type": "unrestricted",
+  "platforms": ["*"],
+  "description": "Choose Share via Songlink on a server song to copy or share one page with links to multiple music services. Only when you choose the action, the plugin searches the US iTunes catalog with the artist and song title.",
+  "source": "https://github.com/notwindstone/noctis/tree/main/examples/plugins/client/songlink",
+  "categories": ["utility"],
+  "languages": ["en"]
+}
