@@ -6,6 +6,12 @@ export type RepeatMode = "off" | "all" | "one";
 export const hapticsEnabled = persisted("noctis:haptics", true, isBoolean);
 
 /* Playback */
+export const muted = persisted("noctis:muted", false, isBoolean);
+export const volume = persisted(
+  "noctis:volume",
+  100,
+  value => typeof value === "number" && value > 0 && value <= 100,
+);
 export const audioQuality = persisted<AudioQuality>(
   "noctis:quality",
   "auto",

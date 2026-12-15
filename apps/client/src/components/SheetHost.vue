@@ -105,6 +105,7 @@ async function confirmAction() {
     @close="close"
   >
     <template v-if="item">
+      <C.VolumeBar v-if="itemMenu?.fromPlayer" />
       <template
         v-for="{ entry, icon, label, filled, disabled, divider } in entries"
         :key="entry.id"
@@ -154,6 +155,7 @@ async function confirmAction() {
           <span class="type-body-medium muted">{{ subtitle }}</span>
         </div>
       </div>
+      <C.VolumeBar v-if="itemMenu?.fromPlayer" />
       <div class="sheet-scroll">
         <template
           v-for="{ entry, icon, label, filled, disabled, divider } in entries"

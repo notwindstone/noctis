@@ -24,6 +24,7 @@ import SnackbarHost from "../components/SnackbarHost.vue";
 import StateView from "../components/StateView.vue";
 import Thumb from "../components/Thumb.vue";
 import TopAppBar from "../components/TopAppBar.vue";
+import VolumeBar from "../components/VolumeBar.vue";
 import AlbumScreen from "../screens/AlbumScreen.vue";
 import ArtistScreen from "../screens/ArtistScreen.vue";
 import BrowseScreen from "../screens/BrowseScreen.vue";
@@ -59,6 +60,7 @@ type BuiltInComponentName =
   | "PlayFromDialog"
   | "QueuePanel"
   | "SeekBar"
+  | "VolumeBar"
   | "TopAppBar"
   | "ItemRow"
   | "ItemCard"
@@ -101,6 +103,7 @@ const BUILT_IN: Record<BuiltInComponentName, Component> = {
   PlayFromDialog,
   QueuePanel,
   SeekBar,
+  VolumeBar,
   // Building blocks
   TopAppBar,
   ItemRow,

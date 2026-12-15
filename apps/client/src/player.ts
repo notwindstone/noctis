@@ -15,11 +15,13 @@ import {
   autoSkipShorter,
   cacheEnabled,
   mediaControls,
+  muted,
   persistentQueue,
   skipFailed as skipFailedSetting,
   previousRestart,
   repeatMode,
   shuffleEnabled,
+  volume,
 } from "./preferences";
 import { getChapters, queueMore, radio, radioFor, startQueue } from "./services/api";
 import { forgetStream, resolveStream } from "./services/stream";
@@ -971,6 +973,27 @@ audio.addEventListener("error", () => {
   notify(`Couldn't play "${song.title}".`);
   skipFailed(currentIndex.value);
 });
+
+export const playbackVolume = computed({
+  get: () => (muted.value ? 0 : volume.value),
+  set(level: number) {
+    muted.value = level === 0;
+    if (level > 0) volume.value = level;
+  },
+});
+
+export function toggleMute(): void {
+  muted.value = !muted.value;
+}
+
+watch(
+  playbackVolume,
+  level => {
+    audio.volume = level / 100;
+    audio.muted = level === 0;
+  },
+  { immediate: true },
+);
 
 watch(repeatMode, mode => {
   audio.loop = mode === "one";

@@ -580,7 +580,7 @@ Plugin.restoreComponent('BottomNav')
 | Group | Entries |
 | --- | --- |
 | App shell | `ScreenStack`, `PlayerSheet`, `BottomNav`, `SheetHost`, `SnackbarHost` |
-| Sheets and player parts | `BottomSheet`, `ContextMenu` (the menu at the mouse pointer on desktops), `DialogShell`, `QueuePanel`, `SeekBar`, `PlayerArt` (the full player's cover; gets a `song` prop) |
+| Sheets and player parts | `BottomSheet`, `ContextMenu` (the menu at the mouse pointer on desktops), `DialogShell`, `QueuePanel`, `SeekBar`, `VolumeBar`, `PlayerArt` (the full player's cover; gets a `song` prop) |
 | Building blocks | `TopAppBar`, `ItemRow`, `ItemCard`, `SectionView`, `SettingsRow`, `SettingsBlocks`, `CollectionView`, `StateView`, `RefreshIndicator`, `MIcon`, `PlayingBars`, `Thumb` |
 | Screens | `HomeScreen`, `LibraryScreen`, `SettingsScreen`, `SearchScreen`, `AlbumScreen`, `PlaylistScreen`, `ArtistScreen`, `BrowseScreen`, `CollectionScreen`, `LibraryItemsScreen`, `SettingsPageScreen` |
 

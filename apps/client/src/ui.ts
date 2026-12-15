@@ -41,6 +41,7 @@ export const queueOpen = ref(false);
 
 export interface ItemMenuRequest {
   item: Item;
+  fromPlayer?: boolean;
   /** A list the song came from, offered as "Play from here". */
   list?: { songs: Song[]; index: number; title: string };
   /** Extra action, e.g. "Remove from queue". */

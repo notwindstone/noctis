@@ -2248,6 +2248,51 @@ h3 {
   color: var(--md-sys-color-on-primary);
 }
 
+.volume-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 20px 0 8px;
+}
+
+.volume-bar input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--md-sys-color-primary);
+  cursor: pointer;
+}
+
+.volume-bar span {
+  width: 5ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-player .volume-bar,
+.full-player-bar .volume-bar {
+  display: none;
+}
+
+@media (min-width: 840px) {
+  .volume-bar {
+    display: none;
+  }
+
+  .mini-player .volume-bar,
+  .full-player-bar .volume-bar {
+    display: flex;
+    width: 184px;
+    padding: 0 10px 0 0;
+  }
+
+  .full-player-source {
+    padding-left: 188px;
+  }
+}
+
 .mini-progress {
   position: absolute;
   right: 16px;

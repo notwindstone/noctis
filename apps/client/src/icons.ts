@@ -190,6 +190,10 @@ import i_tuneFill from "@material-symbols/svg-400/rounded/tune-fill.svg?raw";
 import i_tune from "@material-symbols/svg-400/rounded/tune.svg?raw";
 import i_uploadFill from "@material-symbols/svg-400/rounded/upload_file-fill.svg?raw";
 import i_upload from "@material-symbols/svg-400/rounded/upload_file.svg?raw";
+import i_volume_offFill from "@material-symbols/svg-400/rounded/volume_off-fill.svg?raw";
+import i_volume_off from "@material-symbols/svg-400/rounded/volume_off.svg?raw";
+import i_volume_upFill from "@material-symbols/svg-400/rounded/volume_up-fill.svg?raw";
+import i_volume_up from "@material-symbols/svg-400/rounded/volume_up.svg?raw";
 import i_wallpaperFill from "@material-symbols/svg-400/rounded/wallpaper-fill.svg?raw";
 import i_wallpaper from "@material-symbols/svg-400/rounded/wallpaper.svg?raw";
 import i_warningFill from "@material-symbols/svg-400/rounded/warning-fill.svg?raw";
@@ -201,6 +205,8 @@ import i_warning from "@material-symbols/svg-400/rounded/warning.svg?raw";
 import { shallowReactive } from "vue";
 
 const RAW = {
+  volume_up: [i_volume_up, i_volume_upFill],
+  volume_off: [i_volume_off, i_volume_offFill],
   home: [i_home, i_homeFill],
   plugin: [i_plugin, i_pluginFill],
   server: [i_server, i_serverFill],
