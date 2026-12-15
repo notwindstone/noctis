@@ -22,6 +22,7 @@ import {
 } from "../services/session";
 import { notify } from "../snackbar";
 import { credentials } from "../subsonic/client";
+import { preferenceVersion } from "../subsonic/personal";
 
 defineProps<{ route: Route; screenKey: number; isRoot: boolean }>();
 
@@ -159,6 +160,7 @@ onMounted(async () => {
   const cached = readPageCache<HomeResult>("home");
   if (cached) {
     apply(cached);
+    if (activeService.value?.id === "noctis-server") void load(null, true);
     loading.value = false;
   } else {
     void load();
@@ -167,6 +169,9 @@ onMounted(async () => {
 
 // Different service, account, language or region: the cached feed no longer applies.
 onSessionChange(() => void load(null));
+watch(preferenceVersion, () => {
+  if (activeService.value?.id === "noctis-server") void load(null, true);
+});
 </script>
 
 <template>

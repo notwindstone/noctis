@@ -110,9 +110,12 @@ turn off **Settings → Server → Search connected music services**. The server
 Bandcamp search indexing with `BANDCAMP_INDEX_SEARCHES=false`. The Bandcamp client
 plugin has a separate search proxy and offers playback through **Play from** where available.
 
-The crawler follows public discographies and release recommendations. PostgreSQL retains jobs,
-retries and rescan dates across restarts. Manual seeds get priority. The default interval for
-background work is one minute (`BANDCAMP_CRAWL_INTERVAL_MS`). See
+The crawler reads public release links and embedded discography grids. Manual imports and
+searches take priority. Background work finishes started Bandcamp sites before exploring
+unseen ones. Every fourth background turn checks an overdue discography when available.
+Newly queued releases from those checks go first. One turn in twenty is reserved for
+overdue release metadata. PostgreSQL retains the queue, retries and rescan dates across
+restarts. Background work defaults to one page per minute (`BANDCAMP_CRAWL_INTERVAL_MS`). See
 `GET /api/plugins/bandcamp-indexer/status` for progress.
 
 ### Recording identity and recommendations
@@ -125,6 +128,15 @@ for reversible recording changes and the [catalog roadmap](docs/VISION.md#catalo
 for open work. Before upgrading a populated server, verify a database restore on isolated
 services and test the matching server and plugins there. Compare song IDs, source links,
 saved items and queued work before and after the migration.
+
+Sign in to a Noctis server and open **Library → Server library** for saved recordings,
+albums, followed artists, listening statistics and hidden items. Use a song’s menu to
+save an edition or hide the recording from recommendations. Likes remain separate.
+On a connected music service’s Liked songs page, **Import to server** saves exact matches
+from the loaded tracks. The server needs a matching catalog provider for that service.
+
+**For You** and song radio use the [built-in personal ranking](docs/RECOMMENDATIONS.md#personal-ranking).
+Pause history in Settings to stop sending new listening events.
 
 Optionally set `NOCTIS_RECOMMENDATION_URL=http://ranker:8000` to rank recommendations
 with a trusted external service. This shares recent listening metadata. See the

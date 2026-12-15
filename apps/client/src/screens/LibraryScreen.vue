@@ -9,7 +9,7 @@ import { useItemDelegation } from "../itemActions";
 import { history, likedSongs, listenedArtists } from "../library";
 import { canAddFolders, localTracks, loadLocalLibrary } from "../local/library";
 import type { Artist, Item, Playlist } from "../models";
-import { navigate, type CollectionId, type Route } from "../navigation";
+import { tab, navigate, type CollectionId, type Route } from "../navigation";
 import { cached, downloads, formatBytes, usage } from "../offline";
 import { readPageCache, writePageCache } from "../pageCache";
 import {
@@ -35,6 +35,14 @@ import {
   syncsLikes,
 } from "../services/session";
 import { notify } from "../snackbar";
+import {
+  unsupported,
+  personal,
+  shelves,
+  refreshPersonal,
+  libraryError,
+  personalAccount,
+} from "../subsonic/personal";
 
 defineProps<{ route: Route; screenKey: number; isRoot: boolean }>();
 
@@ -87,11 +95,12 @@ watch(playlistsVersion, () => {
 });
 
 const { pull, dragging, refreshing } = usePullToRefresh(root, () =>
-  Promise.all([loadRemote(true), signedIn.value ? refreshAccount() : null]),
+  Promise.all([refreshPersonal(), loadRemote(true), signedIn.value ? refreshAccount() : null]),
 );
 
 // Open straight into the last fetched library; only fetch when there's nothing cached.
 onMounted(async () => {
+  void refreshPersonal();
   void loadLocalLibrary();
   void loadServerLists();
   await servicesReady();
@@ -107,6 +116,9 @@ onMounted(async () => {
 // Different service, account, language or region: the cached library no longer applies.
 onSessionChange(() => void loadRemote());
 
+watch(tab, next => {
+  if (next === "library") void refreshPersonal();
+});
 const fromAccount = computed(() => hasLibrary.value && artists.value.length > 0);
 const shownArtists = computed<Artist[]>(() =>
   fromAccount.value ? artists.value : listenedArtists.value,
@@ -229,6 +241,38 @@ function open(id: CollectionId) {
       </button>
     </div>
 
+    <section v-if="personalAccount && !unsupported" class="home-section">
+      <header class="section-header">
+        <h2 class="section-title type-title-large">Server library</h2>
+      </header>
+      <button
+        v-if="libraryError"
+        type="button"
+        class="link-button section-note"
+        @click="refreshPersonal"
+      >
+        Couldn’t load your library • Retry
+      </button>
+      <p v-if="personal" class="type-body-medium muted section-note">
+        {{ personal.stats.plays }} plays • {{ Math.floor(personal.stats.seconds / 60) }} min
+        listened • {{ personal.stats.completed }} completed • {{ personal.stats.skipped }} skipped
+      </p>
+      <C.StateView v-else-if="!libraryError" kind="loading" />
+      <div v-if="personal" class="personal-shelves">
+        <button
+          v-for="shelf in shelves"
+          :key="shelf.id"
+          type="button"
+          class="personal-shelf"
+          @click="navigate({ name: 'personal-library', shelf: shelf.id })"
+        >
+          <C.MIcon :name="shelf.icon" />
+          <span class="type-title-medium">{{ shelf.title }}</span>
+          <span class="type-body-medium muted">{{ personal[shelf.id].length }}</span>
+          <C.MIcon name="chevron-right" :size="20" />
+        </button>
+      </div>
+    </section>
     <section class="home-section">
       <header class="section-header">
         <button
@@ -299,7 +343,10 @@ function open(id: CollectionId) {
       </p>
     </section>
 
-    <section v-if="shownArtists.length > 0" class="home-section">
+    <section
+      v-if="shownArtists.length > 0 && !(personal && activeService?.id === 'noctis-server')"
+      class="home-section"
+    >
       <header class="section-header">
         <button
           class="section-header-text"

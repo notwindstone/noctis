@@ -41,7 +41,10 @@ function builtInItems(): { id: string; label: string }[] {
   const song = currentSong.value;
   if (!song) return [];
   return [
-    { id: LIKE_ID, label: isLiked(song.id) ? "Remove from liked songs" : "Add to liked songs" },
+    {
+      id: LIKE_ID,
+      label: isLiked(song.id, song.source) ? "Remove from liked songs" : "Add to liked songs",
+    },
   ];
 }
 

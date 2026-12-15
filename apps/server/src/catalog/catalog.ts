@@ -2,6 +2,7 @@ import type { SQL } from "bun";
 
 import type { Database } from "../db";
 import { evidence, resolveRecording, type TrackIdentity } from "./identity";
+import { PersonalLibrary } from "./personal";
 
 /**
  * The music catalog (PostgreSQL): artists, albums and songs, each song with one or more
@@ -191,7 +192,10 @@ export const songIdFor = (albumId: string, title: string, disc = 1) =>
 const like = (query: string) => `%${query.replace(/[\\%_]/g, char => `\\${char}`)}%`;
 
 export class Catalog {
-  constructor(private readonly sql: Database) {}
+  readonly personal: PersonalLibrary;
+  constructor(private readonly sql: Database) {
+    this.personal = new PersonalLibrary(sql);
+  }
 
   private songSelect(user: number) {
     return this.sql`
@@ -470,6 +474,7 @@ export class Catalog {
       DELETE FROM artists ar WHERE NOT EXISTS (SELECT 1 FROM songs WHERE artist_id = ar.id)
             AND NOT EXISTS (SELECT 1 FROM albums WHERE artist_id = ar.id)
             AND NOT EXISTS (SELECT 1 FROM song_artists WHERE artist_id = ar.id)
+            AND NOT EXISTS (SELECT 1 FROM library_preferences WHERE item_id=ar.id)
             AND NOT EXISTS (SELECT 1 FROM stars WHERE item_id=ar.id)
             AND NOT EXISTS (SELECT 1 FROM ratings WHERE item_id=ar.id) ${filter}
     `;
@@ -504,6 +509,8 @@ export class Catalog {
         AND NOT EXISTS (SELECT 1 FROM albums al JOIN stars st ON st.item_id=al.artist_id WHERE al.id=s.album_id)
         AND NOT EXISTS (SELECT 1 FROM ratings WHERE item_id IN (s.id,s.album_id,s.artist_id))
         AND NOT EXISTS (SELECT 1 FROM bookmarks WHERE song_id=s.id)
+        AND NOT EXISTS (SELECT 1 FROM listening_events WHERE song_id=s.id)
+        AND NOT EXISTS (SELECT 1 FROM library_preferences WHERE item_id=s.id)
         AND NOT EXISTS (SELECT 1 FROM plays WHERE song_id=s.id)
         AND NOT EXISTS (SELECT 1 FROM play_queues WHERE s.id=ANY(song_ids))`;
       await tx`DELETE FROM albums al WHERE NOT EXISTS (SELECT 1 FROM songs WHERE album_id = al.id)
@@ -594,6 +601,11 @@ export class Catalog {
 
   async albumSongs(albumId: string, user = 0): Promise<SongRow[]> {
     return await this.sql`${this.songSelect(user)} WHERE s.album_id = ${albumId} ORDER BY COALESCE(s.disc, 1), COALESCE(s.track, 9999), s.title`;
+  }
+
+  async artistsById(ids: string[], user: number): Promise<ArtistRow[]> {
+    if (ids.length === 0) return [];
+    return this.sql`${this.artistSelect(user)} WHERE ar.id IN ${this.sql(ids)} ORDER BY ar.sort_name`;
   }
 
   async artist(id: string, user = 0): Promise<ArtistRow | null> {

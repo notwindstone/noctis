@@ -23,7 +23,7 @@ import { serverPlaylistItem } from "../playlists";
 import { hookRegistry } from "../plugins/hooks";
 import { writeLog } from "../plugins/log";
 import { findPlugin } from "../plugins/store";
-import { audioQuality, searchUpstream } from "../preferences";
+import { audioQuality, searchUpstream, pauseHistory } from "../preferences";
 import { handshake, serverKind, serverRequest, serverStatus, serverUrl } from "../server";
 import { request as serviceRequest } from "../services/api";
 import { defineService, removeService, services } from "../services/registry";
@@ -38,6 +38,13 @@ import {
   subsonic,
   type SubsonicPayload,
 } from "./client";
+import {
+  personal,
+  personalAccount,
+  refreshPersonal,
+  preferenceVersion,
+  unsupported,
+} from "./personal";
 
 /**
  * The connected server as a Noctis service: home, search, albums, artists, playlists,
@@ -73,6 +80,7 @@ export function toSong(child: SubsonicPayload): Song {
     type: "song",
     source: SERVICE_ID,
     id: child.id,
+    recordingId: child.recordingId,
     title: child.title ?? child.name ?? "Unknown title",
     artists: artistsOf(child),
     album: child.albumId ? { id: child.albumId, name: child.album ?? "" } : undefined,
@@ -81,7 +89,7 @@ export function toSong(child: SubsonicPayload): Song {
   };
 }
 
-function toAlbum(album: SubsonicPayload): Album {
+export function toAlbum(album: SubsonicPayload): Album {
   return {
     type: "album",
     source: SERVICE_ID,
@@ -93,7 +101,7 @@ function toAlbum(album: SubsonicPayload): Album {
   };
 }
 
-function toArtist(artist: SubsonicPayload): Artist {
+export function toArtist(artist: SubsonicPayload): Artist {
   return {
     type: "artist",
     source: SERVICE_ID,
@@ -557,7 +565,7 @@ const service: ServiceDefinition = {
         const similar = await subsonic("getSimilarSongs2", { id, count: 50 }).catch(() => null);
         songs = list<SubsonicPayload>(similar?.similarSongs2?.song).map(track => toSong(track));
       }
-      if (songs.length === 0) {
+      if (songs.length === 0 && serverKind.value !== "noctis") {
         const reply = await subsonic("getRandomSongs", { size: 50 });
         songs = list<SubsonicPayload>(reply.randomSongs?.song).map(track => toSong(track));
       }
@@ -573,6 +581,8 @@ const service: ServiceDefinition = {
       return list<SubsonicPayload>(reply.playlists?.playlist).map(playlist => toPlaylist(playlist));
     },
     async artists() {
+      if (personalAccount.value && !unsupported.value)
+        return personal.value?.following.map(row => toArtist(row)) ?? [];
       const body = await subsonic("getArtists");
       return list<SubsonicPayload>(body.artists?.index).flatMap(index =>
         list<SubsonicPayload>(index.artist).map(artist => toArtist(artist)),
@@ -587,6 +597,10 @@ const service: ServiceDefinition = {
     },
     async like({ song, liked }) {
       await subsonic(liked ? "star" : "unstar", { id: song.id });
+      if (personal.value) {
+        await refreshPersonal();
+        preferenceVersion.value++;
+      }
     },
   },
 
@@ -624,9 +638,15 @@ const service: ServiceDefinition = {
   account: serverAccount,
 };
 
-/** Count plays of the server's songs: "now playing" on start, a submission once it plays. */
+/** Older servers only accept scrobbles. */
 function scrobble({ song }: { song?: Song }) {
-  if (!song || song.source !== SERVICE_ID || !credentials.value) return;
+  if (
+    !song ||
+    song.source !== SERVICE_ID ||
+    !credentials.value ||
+    (serverKind.value === "noctis" && (song.recordingId || pauseHistory.value))
+  )
+    return;
   void subsonic("scrobble", { id: song.id, submission: "true", time: Date.now() }).catch(() => {});
 }
 

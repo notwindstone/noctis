@@ -464,7 +464,7 @@ const playbackBlocks: SettingsBlock[] = [
       id: "pause-history",
       icon: "history",
       title: "Pause listening history",
-      description: "Don't add songs to Recently played",
+      description: "Pause local history and listening events sent to Noctis",
       toggle: bool(pauseHistory),
     },
     {

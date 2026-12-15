@@ -11,6 +11,7 @@ export function songToChild(row: SongRow) {
   return {
     id: row.id,
     parent: row.album_id,
+    recordingId: row.recording_id,
     musicBrainzId: row.mbid ?? undefined,
     isrc: row.isrcs,
     isDir: false,

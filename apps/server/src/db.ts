@@ -224,6 +224,30 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY(provider, external_id)
   );
   `,
+  `
+  CREATE TABLE listening_events (
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    event_id TEXT NOT NULL,
+    song_id TEXT NOT NULL REFERENCES songs(id),
+    heard REAL NOT NULL,
+    duration REAL NOT NULL,
+    outcome TEXT NOT NULL CHECK(outcome IN ('progress','skip','end','stop')),
+    counted BOOLEAN NOT NULL DEFAULT false,
+    at BIGINT NOT NULL,
+    PRIMARY KEY (user_id,event_id)
+  );
+  CREATE INDEX listening_recent ON listening_events(user_id,at DESC);
+  CREATE INDEX listening_song ON listening_events(song_id);
+  CREATE TABLE library_preferences (
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK(kind IN ('save','dislike','block','source')),
+    item_id TEXT NOT NULL,
+    choice TEXT,
+    at BIGINT NOT NULL,
+    PRIMARY KEY(user_id,kind,item_id)
+  );
+  CREATE INDEX preference_item ON library_preferences(item_id);
+  `,
 ];
 
 export type Database = SQL;

@@ -201,7 +201,7 @@ test("upgrade preserves legacy song links and flags conflicting provider evidenc
     // Restore the version 2 schema in this disposable database.
     await sql.unsafe(`ALTER TABLE songs DROP COLUMN recording_id;
     ALTER TABLE song_sources DROP COLUMN identity;
-    DROP TABLE recording_changes,reviewed_credits,recording_isrcs,recordings,provider_releases,provider_artists,plugin_jobs,plugin_job_groups;
+    DROP TABLE listening_events,library_preferences,recording_changes,reviewed_credits,recording_isrcs,recordings,provider_releases,provider_artists,plugin_jobs,plugin_job_groups;
     DELETE FROM schema_migrations WHERE version>2`);
     await server.restart();
     const updated = server.services.catalog;

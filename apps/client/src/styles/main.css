@@ -3876,3 +3876,33 @@ h3 {
     transition-duration: 0.01ms !important;
   }
 }
+
+.personal-shelves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 2px;
+  margin: 0 16px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.personal-shelf {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  min-height: 56px;
+  padding: 12px 16px;
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+}
+.personal-shelf .type-title-medium {
+  flex: 1;
+}
+.personal-shelf:hover,
+.personal-shelf:active {
+  background: var(--md-sys-color-surface-container-high);
+}
+.personal-shelf:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -3px;
+}

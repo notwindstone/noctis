@@ -20,9 +20,13 @@ import {
   usage,
 } from "../offline";
 import { C } from "../plugins/components";
+import { serverRequest, serverUrl } from "../server";
 import { getLikedSongs, loadMoreLikedSongs } from "../services/api";
-import { servicesReady } from "../services/registry";
+import { activeService, servicesReady } from "../services/registry";
 import { onSessionChange, serviceName, syncsLikes } from "../services/session";
+import { notify } from "../snackbar";
+import { credentials } from "../subsonic/client";
+import { personal, refreshPersonal, preferenceVersion } from "../subsonic/personal";
 import { confirm } from "../ui";
 
 const props = defineProps<{ route: Route; screenKey: number; isRoot: boolean }>();
@@ -62,8 +66,52 @@ const remoteHasMore = ref(false);
 const loading = ref(false);
 const error = ref<string | null>(null);
 
+const importing = ref(false);
+let requestVersion = 0;
+
+function importLikes() {
+  const service = activeService.value?.id;
+  const account = credentials.value;
+  const url = serverUrl.value;
+  const ids = [...new Set(remoteLiked.value?.map(song => song.id))];
+  if (!service || !account || ids.length === 0) return;
+  confirm({
+    title: "Save matching recordings?",
+    message: `Send ${ids.length} loaded track IDs from ${serviceName.value} to ${url}. Only exact catalog matches will be saved. Existing editions stay selected.`,
+    confirmLabel: "Import",
+    onConfirm: async () => {
+      importing.value = true;
+      let added = 0;
+      try {
+        for (let i = 0; i < ids.length; i += 500) {
+          if (account !== credentials.value || url !== serverUrl.value) return;
+          const result = await serverRequest<{ added: number }>("/api/noctis/v1/library/import", {
+            method: "POST",
+            body: { service, ids: ids.slice(i, i + 500) },
+          });
+          added += result.added;
+        }
+        notify(`Saved ${added} new recordings`);
+      } catch {
+        notify(`Import stopped after ${added} new recordings`);
+      } finally {
+        importing.value = false;
+        if (added && account === credentials.value && url === serverUrl.value) {
+          await refreshPersonal();
+          preferenceVersion.value++;
+        }
+      }
+    },
+  });
+}
+
 async function loadRemote() {
+  const version = ++requestVersion;
+  remoteLiked.value = null;
+  remoteHasMore.value = false;
+  loading.value = false;
   await servicesReady();
+  if (version !== requestVersion) return;
   if (id.value !== "liked" || !syncsLikes.value) {
     remoteLiked.value = null;
     return;
@@ -72,27 +120,30 @@ async function loadRemote() {
   error.value = null;
   try {
     const page = await getLikedSongs();
+    if (version !== requestVersion) return;
     remoteLiked.value = page?.songs ?? null;
     if (!page) return;
     remoteHasMore.value = page.hasMore;
   } catch (error_) {
-    error.value = describeError(error_);
+    if (version === requestVersion) error.value = describeError(error_);
   } finally {
-    loading.value = false;
+    if (version === requestVersion) loading.value = false;
   }
 }
 
 async function loadMore() {
+  const version = requestVersion;
   if (!remoteHasMore.value || loading.value) return;
   loading.value = true;
   try {
     const page = await loadMoreLikedSongs();
+    if (version !== requestVersion) return;
     remoteLiked.value = [...(remoteLiked.value ?? []), ...page.songs];
     remoteHasMore.value = page.hasMore;
   } catch {
-    remoteHasMore.value = false;
+    if (version === requestVersion) remoteHasMore.value = false;
   } finally {
-    loading.value = false;
+    if (version === requestVersion) loading.value = false;
   }
 }
 
@@ -105,6 +156,8 @@ onSessionChange(loadRemote);
 const songs = computed<Song[]>(() => {
   switch (id.value) {
     case "liked": {
+      if (personal.value && activeService.value?.id === "noctis-server")
+        return remoteLiked.value?.filter(song => personal.value?.likedIds.includes(song.id)) ?? [];
       if (!remoteLiked.value) return likedSongs.value;
       // Show local likes that haven't reached the service yet first.
       const remoteIds = new Set(remoteLiked.value.map(song => song.id));
@@ -246,7 +299,18 @@ function clearAll() {
       </button>
     </template>
     <template #extra-actions>
-      <span />
+      <button
+        v-if="
+          id === 'liked' && personal && activeService?.id !== 'noctis-server' && remoteLiked?.length
+        "
+        class="link-button"
+        type="button"
+        :disabled="importing || loading"
+        @click="importLikes"
+      >
+        {{ importing ? "Importing…" : "Import to server" }}
+      </button>
+      <span v-else />
     </template>
     <!-- What's on its way, so an empty page mid-download doesn't look like nothing happened. -->
     <template v-if="id === 'downloads' && batch.active" #before-songs>

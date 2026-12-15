@@ -35,9 +35,8 @@ a plugin you install. Examples:
   the player's `StreamInfo.drm`) where the device can decrypt;
 - [`examples/plugins/client/bandcamp`](../examples/plugins/client/bandcamp) — Bandcamp without an
   account: artist discographies, albums, tracks and tag-based discovery, streamed
-  through the signed MP3 URLs the web player's embed page carries (that page is the
-  one Bandcamp surface with no bot wall). Search leans on tag lookup because
-  bandcamp.com's own search page serves a "Client Challenge" to non-browsers;
+  through signed MP3 URLs from public embeds. Track search uses the connected
+  Bandcamp Indexer when available. Server songs resolve by their Bandcamp track ID;
 - [`examples/plugins/client/lyrics`](../examples/plugins/client/lyrics) — synced lyrics in the player with
   several sources (LRCLIB, NetEase, QQ Music, Musixmatch, SimpMusic, Paxsenix, Genius, your own files), Apple
   Music-style animation, translation and romanization. It replaces `PlayerArt` (the cover)
@@ -558,7 +557,10 @@ copy).
 - **Helpers:** `matchScore(wanted, candidate)` and `candidatesOn(service, song)` are there
   for plugins that match their own way.
 
-The YouTube Music and SoundCloud plugins both offer themselves.
+YouTube Music, Bandcamp and SoundCloud offer playback matches. YouTube Music checks
+song results first, then general search. Bandcamp checks the artist and track title,
+then tries the title alone. Both plugins keep matches in memory for an hour and retry
+misses after a minute. Direct server links take precedence over search matches.
 
 `Noctis.libs.local` is the device's music: `localTracks`, `scanLocalLibrary()`,
 `addLocalFolder()` (an extra folder), `requestMusicAccess()` (Android: the

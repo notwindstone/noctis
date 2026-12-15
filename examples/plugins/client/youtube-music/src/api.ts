@@ -122,18 +122,30 @@ function topResult(card: YTNodes.MusicCardShelf): Item | null {
   return null;
 }
 
-async function ytSearch(query: string, type: SearchType): Promise<SearchResult> {
+async function ytSearch(
+  query: string,
+  type: SearchType,
+  background = false,
+): Promise<SearchResult> {
   const yt = await innertube();
   const result = await yt.music.search(query, { type: type as YTSearchType });
-  searchState = result;
+  if (!background) searchState = result;
 
   const corrected =
     textOf(result.did_you_mean?.corrected_query) ||
     textOf(result.showing_results_for?.corrected_query);
 
   if (type !== "all") {
-    const shelf = result.contents?.find(node => node.is(YTNodes.MusicShelf));
-    const items = shelf?.is(YTNodes.MusicShelf) ? itemsOf(shelf.contents) : [];
+    const items: Item[] = [];
+    for (const node of result.contents ?? []) {
+      if (node.is(YTNodes.MusicShelf) || node.is(YTNodes.ItemSection))
+        items.push(...itemsOf(node.contents));
+      else if (node.is(YTNodes.MusicCardShelf)) {
+        const top = topResult(node);
+        if (top) items.push(top);
+        items.push(...itemsOf(node.contents));
+      }
+    }
     return {
       sections: [],
       items,
@@ -174,6 +186,13 @@ async function ytSearch(query: string, type: SearchType): Promise<SearchResult> 
   }
 
   return { sections, items: [], hasMore: false, correctedQuery: corrected || undefined };
+}
+
+export async function playbackSearch(query: string, fallback: boolean): Promise<Song[]> {
+  const result = await ytSearch(query, fallback ? "all" : "song", true);
+  return [...result.items, ...result.sections.flatMap(section => section.items)].filter(
+    (item): item is Song => item.type === "song",
+  );
 }
 
 async function ytSearchMore(): Promise<{ items: Item[]; hasMore: boolean }> {

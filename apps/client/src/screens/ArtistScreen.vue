@@ -10,6 +10,8 @@ import { openBrowse, type Route } from "../navigation";
 import { playFromQueueSource, playSongs, shufflePlay, startRadio } from "../player";
 import { C } from "../plugins/components";
 import { getArtist } from "../services/api";
+import { activeService } from "../services/registry";
+import { contains, togglePreference, personal } from "../subsonic/personal";
 import { schemeStyle } from "../theme";
 
 const props = defineProps<{ route: Route; screenKey: number; isRoot: boolean }>();
@@ -17,6 +19,10 @@ const id = computed(() => (props.route.name === "artist" ? props.route.id : ""))
 
 const source = computed(() => (props.route.name === "artist" ? props.route.source : undefined));
 
+const showSave = computed(
+  () => personal.value && (source.value ?? activeService.value?.id) === "noctis-server",
+);
+const saved = computed(() => contains("follow", { id: id.value }));
 const { data, loading, error, run } = useAsync(() => getArtist(id.value, source.value));
 onMounted(run);
 useIndexUpdates(
@@ -107,7 +113,33 @@ function topSongLine(song: Song) {
 
 <template>
   <div class="screen artist-screen" :style="tint">
-    <C.TopAppBar :title="data?.name ?? ''" back overlay :reveal-at="260" />
+    <C.TopAppBar :title="data?.name ?? ''" back overlay :reveal-at="260">
+      <template #actions>
+        <button
+          v-if="showSave && data"
+          type="button"
+          class="icon-button"
+          :aria-pressed="contains('block', { id })"
+          :aria-label="
+            contains('block', { id })
+              ? 'Allow in recommendations'
+              : 'Hide artist from recommendations'
+          "
+          @click="togglePreference('block', { id })"
+        >
+          <C.MIcon name="block" :filled="contains('block', { id })" />
+        </button>
+        <button
+          v-if="showSave && data"
+          type="button"
+          class="tonal-button"
+          :aria-pressed="saved"
+          @click="togglePreference('follow', { id })"
+        >
+          <C.MIcon :name="saved ? 'check' : 'add'" />{{ saved ? "Following" : "Follow" }}
+        </button>
+      </template>
+    </C.TopAppBar>
 
     <C.StateView v-if="loading && !data" kind="loading" />
     <C.StateView

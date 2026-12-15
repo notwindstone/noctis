@@ -82,15 +82,32 @@ function publicLinks(html: string, page: string): { releases: string[]; recommen
   const origin = new URL(page).origin;
   const recommended = new Set<string>();
   const discography = page.endsWith("/music");
-  for (const [, attribute] of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/gi)) {
-    const link = URL.parse(decodeAttribute(attribute), page);
-    if (!link || !/^\/(album|track)\//.test(link.pathname)) continue;
+  function addLink(value: string) {
+    const link = URL.parse(value, page);
+    if (!link || !/^\/(album|track)\//.test(link.pathname)) return;
     const url = publicUrl(link.href);
-    if (!url || url === page) continue;
+    if (!url || url === page) return;
     if (link.searchParams.get("from")?.startsWith("footer-")) recommended.add(url);
     else if (discography && link.origin === origin && !link.searchParams.has("action"))
       releases.add(url);
   }
+  // Bandcamp renders only the first part of a large grid as links.
+  if (discography) {
+    for (const [, attribute] of html.matchAll(/\sdata-client-items="([^"]+)"/gi)) {
+      let items: unknown;
+      try {
+        items = JSON.parse(decodeAttribute(attribute));
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(items)) continue;
+      for (const item of items) {
+        if (typeof item?.page_url === "string") addLink(item.page_url);
+      }
+    }
+  }
+  for (const [, attribute] of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/gi))
+    addLink(decodeAttribute(attribute));
   return {
     releases: [...releases],
     recommended: [...recommended].slice(0, RECOMMENDATION_LIMIT),

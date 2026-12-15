@@ -1,4 +1,5 @@
 import { SEARCH_URL, searchBody, searchHits, type SearchHit } from "../../../bandcamp-discovery";
+import { offerMatches } from "../../matched-playback";
 import {
   albumId,
   artistDisco,
@@ -9,6 +10,7 @@ import {
   kindOf,
   permalinkOf,
   rawId,
+  refreshStream,
   rememberPermalink,
   requestPage,
   SOURCE,
@@ -33,13 +35,6 @@ import type {
   StreamInfo,
 } from "./host";
 import { Noctis } from "./host";
-
-/**
- * Bandcamp for Noctis: browse artists' discographies, open albums, play full
- * tracks anonymously (the way the web player's embed does), discover by tag.
- * No account: everything on Bandcamp is buy-to-own, and bought music needs no
- * sign-in to stream — so the plugin has none.
- */
 
 const { StreamError } = Noctis.libs.stream;
 
@@ -184,7 +179,8 @@ async function lookup(query: string, filter: string): Promise<SearchHit[]> {
       );
       return response.results;
     } catch (error) {
-      if (!(error instanceof server.ServerError) || error.status !== 404) throw error;
+      if (!(error instanceof server.ServerError) || ![401, 403, 404].includes(error.status))
+        throw error;
     }
   }
 
@@ -397,40 +393,38 @@ const queue = {
   },
 };
 
-async function resolveStream({
-  song,
-  efficient,
-}: {
-  song: Song;
-  efficient: boolean;
-}): Promise<StreamInfo> {
-  // mp3-128 is the only anonymous encoding; "efficient" is already satisfied.
-  void efficient;
+function expiry(url: string) {
+  const seconds = Number(new URL(url).searchParams.get("ts"));
+  return seconds > 0 ? seconds * 1000 : Date.now() + 60 * 60_000;
+}
+
+async function resolveStream({ song }: { song: Song }): Promise<StreamInfo> {
   const id = rawId(song.id);
-  const albumRef = song.album?.id;
-  let embed: EmbedAlbum | undefined;
-  try {
-    embed = await embedOf(String(albumRef ?? song.id));
-  } catch {
-    embed = undefined;
+  if (!/^\d+$/.test(id)) throw new StreamError("Invalid Bandcamp track ID");
+  // Server songs keep the server album ID when the player switches sources.
+  const album = song.album?.id;
+  const cached = album?.match(/^bandcamp:album:(\d+)$/)?.[1];
+  let file = cached
+    ? embedCache.get(`album:${cached}`)?.tracks.find(track => String(track.id) === id)?.file
+    : undefined;
+  if (!file || expiry(file) <= Date.now() + 60_000) {
+    const embed = await embedAlbum(id, "track");
+    file = embed.tracks.find(track => String(track.id) === id)?.file;
+    rememberPermalink(song.id, embed.linkback);
   }
-  const track = embed?.tracks.find(entry => String(entry.id) === id);
-  const file = track?.file;
-  if (!file) {
-    throw new StreamError(
-      embed
-        ? "Bandcamp doesn't stream this release anonymously (purchase-only audio)"
-        : "Couldn't find this track's audio on Bandcamp",
-    );
+  if (!file) throw new StreamError("This track has no public Bandcamp stream");
+  if (expiry(file) <= Date.now() + 60_000) {
+    file = (await refreshStream(file)) ?? undefined;
+    if (!file || expiry(file) <= Date.now())
+      throw new StreamError("Bandcamp couldn't renew this stream");
   }
-  const expiresAt = Date.now() + 60 * 60_000;
-  return {
-    url: file,
-    mimeType: "audio/mpeg",
-    bitrate: 128_000,
-    contentLength: undefined,
-    expiresAt,
-  };
+  return { url: file, mimeType: "audio/mpeg", bitrate: 128_000, expiresAt: expiry(file) };
+}
+
+async function playbackSearch(query: string, fallback: boolean, title: string): Promise<Song[]> {
+  if (fallback && (title === query || title.length < 2)) return [];
+  const hits = await lookup((fallback ? title : query).slice(0, 200), "t");
+  return hits.map(hit => searchItem(hit)).filter((item): item is Song => item?.type === "song");
 }
 
 const service: ServiceDefinition = {
@@ -463,10 +457,14 @@ const service: ServiceDefinition = {
 };
 
 export default function bandcamp({ Plugin }: PluginScope) {
+  let stopMatching: (() => void) | undefined;
   const attach = () => {
     Plugin.defineService(SOURCE, service);
+    stopMatching ??= offerMatches(Noctis, SOURCE, playbackSearch);
   };
   const detach = () => {
+    stopMatching?.();
+    stopMatching = undefined;
     Plugin.removeService(SOURCE);
   };
   Plugin.subscribe("lifecycle::disable", detach);

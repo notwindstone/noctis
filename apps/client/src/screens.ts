@@ -15,6 +15,7 @@ const SCREENS: Record<string, BuiltInComponentName> = {
   browse: "BrowseScreen",
   collection: "CollectionScreen",
   "library-playlists": "LibraryItemsScreen",
+  "personal-library": "LibraryItemsScreen",
   "library-artists": "LibraryItemsScreen",
   "settings-page": "SettingsPageScreen",
   "downloads-queue": "DownloadQueueScreen",

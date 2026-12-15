@@ -1,4 +1,5 @@
-import { content, library } from "./api";
+import { offerMatches } from "../../matched-playback";
+import { content, library, playbackSearch } from "./api";
 import {
   account,
   playerInnertube,
@@ -21,7 +22,7 @@ import { resizeThumbnail } from "./thumbnails";
  *
  * It also plays songs from elsewhere by finding them here (Noctis.libs.matching): a
  * server's songs known only from MusicBrainz, SoundCloud tracks… get a "YouTube Music"
- * option in Play from. Spotify songs are skipped: that plugin matches them itself.
+ * option in Play from.
  */
 
 const ID = "youtube-music";
@@ -62,7 +63,7 @@ export default function youtubeMusic({ Plugin }: PluginScope) {
   const attach = () => {
     Plugin.defineService(ID, service);
     Plugin.defineSection(SECTION, blocks, 0);
-    stopMatching ??= Noctis.libs.matching.offerAsSource(ID, { skip: ["spotify"] });
+    stopMatching ??= offerMatches(Noctis, ID, playbackSearch);
     if (signedIn.value && !account.value) void refreshAccount();
     // Loading YouTube's player script and BotGuard takes a few seconds; do it before the
     // first tap on a song rather than after.

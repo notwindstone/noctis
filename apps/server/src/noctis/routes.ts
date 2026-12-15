@@ -11,7 +11,7 @@ import { Elysia, t } from "elysia";
 
 import { AuthError, can, type User } from "../auth";
 import type { Services } from "../services";
-import { songToChild } from "../subsonic/mappers";
+import { albumToID3, artistToID3, songToChild } from "../subsonic/mappers";
 
 export const SERVER_VERSION = "0.3.0";
 
@@ -210,6 +210,104 @@ export function noctisRoutes(services: Services) {
     })
 
     .get("/me", async ({ request }) => publicUser(await caller(request, null)))
+
+    .post(
+      "/listening",
+      {
+        body: t.Object({
+          eventId: t.String({ minLength: 1, maxLength: 80 }),
+          songId: t.String({ minLength: 1, maxLength: 100 }),
+          heard: t.Number({ minimum: 0, maximum: 86_400 }),
+          duration: t.Number({ minimum: 0, maximum: 86_400 }),
+          outcome: t.Union([
+            t.Literal("progress"),
+            t.Literal("skip"),
+            t.Literal("stop"),
+            t.Literal("end"),
+          ]),
+        }),
+      },
+      async ({ request, body, status }) => {
+        const user = await caller(request, "annotate", true);
+        if (!(await catalog.personal.listen(user.id, body)))
+          return status(404, { error: "Unknown song or conflicting event" });
+        return { ok: true };
+      },
+    )
+    .post(
+      "/library/import",
+      {
+        body: t.Object({
+          service: t.String({ minLength: 1, maxLength: 100 }),
+          ids: t.Array(t.String({ minLength: 1, maxLength: 512 }), { minItems: 1, maxItems: 500 }),
+        }),
+      },
+      async ({ request, body }) => {
+        const user = await caller(request, "annotate", true);
+        const sources = providers
+          .list()
+          .filter(p => p.clientService === body.service)
+          .map(p => p.id);
+        return { added: await catalog.personal.importLikes(user.id, sources, body.ids) };
+      },
+    )
+    .get("/library", async ({ request }) => {
+      const user = await caller(request, "library.read", true);
+      const [entries, profile, plays] = await Promise.all([
+        catalog.personal.entries(user.id),
+        catalog.personal.profile(user.id),
+        catalog.recentPlays(user.id, 100),
+      ]);
+      const items = await catalog.starred(user.id);
+      const saved = await catalog.personal.ids(user.id, "save");
+      const disliked = await catalog.personal.ids(user.id, "dislike");
+      const blocked = await catalog.personal.ids(user.id, "block");
+      const history = [...new Set(plays.map(play => play.song_id))];
+      const [songs, hidden, recent, artists] = await Promise.all([
+        catalog.songs(saved, user.id),
+        catalog.songs(disliked, user.id),
+        catalog.songs(history, user.id),
+        catalog.artistsById(blocked, user.id),
+      ]);
+      return {
+        entries,
+        profile,
+        likedIds: items.songs.map(song => song.id),
+        stats: await catalog.personal.stats(user.id),
+        saved: songs.map(row => songToChild(row)),
+        disliked: hidden.map(row => songToChild(row)),
+        blocked: artists.map(row => artistToID3(row)),
+        history: recent.map(row => songToChild(row)),
+        albums: items.albums.map(row => albumToID3(row)),
+        following: items.artists.map(row => artistToID3(row)),
+      };
+    })
+    .post(
+      "/library",
+      {
+        body: t.Object({
+          kind: t.Union([
+            t.Literal("save"),
+            t.Literal("dislike"),
+            t.Literal("block"),
+            t.Literal("source"),
+            t.Literal("follow"),
+            t.Literal("album"),
+          ]),
+          id: t.String({ minLength: 1, maxLength: 100 }),
+          enabled: t.Boolean(),
+          choice: t.Optional(t.String({ minLength: 1, maxLength: 1024 })),
+        }),
+      },
+      async ({ request, body, status }) => {
+        const user = await caller(request, "annotate", true);
+        if (
+          !(await catalog.personal.change(user.id, body.kind, body.id, body.enabled, body.choice))
+        )
+          return status(400, { error: "Invalid library item or choice" });
+        return { ok: true };
+      },
+    )
 
     .get("/songs/:id/sources", async ({ request, params, status }) => {
       const user = await caller(request, "library.read");

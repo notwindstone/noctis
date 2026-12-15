@@ -7,10 +7,11 @@ import { setLiked } from "./services/api";
 import { services } from "./services/registry";
 import { notify } from "./snackbar";
 import { persisted } from "./storage";
+import { canPersonal, personal } from "./subsonic/personal";
 
 /**
  * The on-device library. Likes are mirrored to the song's service when it takes them
- * (YouTube Music does when signed in); history and search history stay local.
+ * (YouTube Music does when signed in); the server keeps a separate listening history.
  */
 
 const isArray = (value: unknown) => Array.isArray(value);
@@ -32,15 +33,18 @@ const SEARCH_HISTORY_LIMIT = 30;
 
 const likedIds = computed(() => new Set(likedSongs.value.map(song => song.id)));
 
-export function isLiked(id: string): boolean {
+export function isLiked(id: string, source?: string): boolean {
+  if (personal.value && (source === "noctis-server" || (!source && id.startsWith("so-"))))
+    return personal.value.likedIds.includes(id);
   return likedIds.value.has(id);
 }
 
 export async function toggleLike(song: Song) {
-  const liked = !isLiked(song.id);
-  likedSongs.value = liked
-    ? [song, ...likedSongs.value.filter(item => item.id !== song.id)]
-    : likedSongs.value.filter(item => item.id !== song.id);
+  const liked = !isLiked(song.id, song.source);
+  if (!canPersonal(song))
+    likedSongs.value = liked
+      ? [song, ...likedSongs.value.filter(item => item.id !== song.id)]
+      : likedSongs.value.filter(item => item.id !== song.id);
 
   // Settings → Storage → "Save liked songs".
   if (liked && saveLiked.value !== "off") void download(song, saveLiked.value);
@@ -48,6 +52,10 @@ export async function toggleLike(song: Song) {
   try {
     await setLiked(song, liked);
   } catch {
+    if (canPersonal(song)) {
+      notify("Couldn’t update your server likes");
+      return;
+    }
     notify(
       `Saved on this device; ${services[sourceOf(song)]?.name ?? "the service"} could not be updated.`,
     );

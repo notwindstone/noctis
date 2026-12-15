@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { Job } from "../../../../../apps/server/src/plugins/jobs";
+import type { GroupSchedule, Job } from "../../../../../apps/server/src/plugins/jobs";
 import type { ServerScope } from "../../../../../apps/server/src/plugins/manager";
 import type { SubsonicContext } from "../../../../../apps/server/src/subsonic/router";
 import { BandcampError, crawlPage, PROVIDER, publicUrl } from "./bandcamp";
@@ -8,6 +8,16 @@ import { discoverBandcamp, exactArtistPage, searchBandcamp, searchTargets } from
 const PERMISSION = "bandcamp-indexer.import";
 const keyOf = (query: string) => query.trim().toLowerCase().replace(/\s+/g, " ");
 const DAY = 86_400_000;
+
+const UPDATE = "discography-update";
+
+export function scheduleFor(turn: number, preferredBucket?: string): GroupSchedule {
+  // Reserve slots for release checks and less frequent metadata refreshes.
+  let refresh: GroupSchedule["refresh"] = null;
+  if (turn % 20 === 19) refresh = "item";
+  else if (turn % 4 === 0) refresh = "index";
+  return { preferredBucket, indexSuffix: "/music", updateOrigin: UPDATE, refresh };
+}
 
 interface Frontier {
   pending: { url: string; priority: boolean; attempts: number }[];
@@ -92,9 +102,10 @@ export default async function bandcampIndexer({ Plugin, Noctis }: ServerScope): 
       await Noctis.catalog.upsertSong(song, { matchSource: true });
       seen.add(song.source.externalId);
     }
+    const origin = job.rescan && job.key.endsWith("/music") ? UPDATE : job.key;
     await jobs.enqueue([
       ...page.related.map(url => target(url, 0, job.key)),
-      ...page.releases.map(url => target(url, Math.min(job.priority, 1), job.key)),
+      ...page.releases.map(url => target(url, Math.min(job.priority, 1), origin)),
     ]);
     await jobs.finish(job, seen.size, Date.now() + (job.key.endsWith("/music") ? 1 : 7) * DAY);
   }
@@ -103,6 +114,8 @@ export default async function bandcampIndexer({ Plugin, Noctis }: ServerScope): 
     let nextDiscovery = 0;
     let nextBackground = 0;
     let priorityRuns = 0;
+    let backgroundTurn = 0;
+    let preferredBucket: string | undefined;
     while (!signal.aborted) {
       try {
         const now = Date.now();
@@ -110,7 +123,12 @@ export default async function bandcampIndexer({ Plugin, Noctis }: ServerScope): 
           await sleep(Math.min(1000, pausedUntil - now), undefined, { signal });
           continue;
         }
-        const job = await jobs.claim(nextBackground > now ? 1 : 0, 120_000, priorityRuns >= 5);
+        const job = await jobs.claim(
+          nextBackground > now ? 1 : 0,
+          120_000,
+          priorityRuns >= 5,
+          scheduleFor(backgroundTurn, preferredBucket),
+        );
         if (job) {
           priorityRuns = job.priority ? priorityRuns + 1 : 0;
           active = job.key;
@@ -133,10 +151,14 @@ export default async function bandcampIndexer({ Plugin, Noctis }: ServerScope): 
           } finally {
             active = null;
           }
-          if (!job.priority) nextBackground = Date.now() + interval;
+          if (!job.priority) {
+            if (!job.rescan && job.origin !== UPDATE) preferredBucket = job.bucket;
+            backgroundTurn++;
+            nextBackground = Date.now() + interval;
+          }
           continue;
         }
-        if (discover && now >= nextDiscovery) {
+        if (discover && now >= nextBackground && now >= nextDiscovery) {
           nextDiscovery = now + 300_000;
           const urls = await discoverBandcamp(signal, pacedFetch);
           await jobs.enqueue(urls.map(url => target(url, 0, "discover")));

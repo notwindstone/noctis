@@ -29,6 +29,7 @@ import type { Chapter, RadioSeed } from "./services/types";
 import { notify } from "./snackbar";
 import { isStationSong, markStation } from "./stations";
 import { readJson, writeJson } from "./storage";
+import { beginListening, reportListening } from "./subsonic/personal";
 import { artworkHue as themeArtworkHue } from "./theme";
 import { thumbnailAt } from "./thumbnails";
 
@@ -234,6 +235,7 @@ async function load(index: number, autoplay = true, reload = false) {
     return;
   }
 
+  if (!reload) reportListening(playbackError.value ? "stop" : "skip", listened, duration.value);
   const token = ++loadToken;
   writeLog(
     "noctis",
@@ -676,6 +678,7 @@ export const seekCount = ref(0);
 
 /** Stop and clear the queue; the mini player disappears. */
 export function stopPlayback() {
+  reportListening("stop", listened, duration.value);
   loadToken++;
   currentStream = null;
   nowPlayingFrom.value = null;
@@ -792,12 +795,19 @@ for (const event of ["progress", "loadedmetadata", "seeked", "emptied", "canplay
 audio.addEventListener("timeupdate", () => {
   position.value = audio.currentTime;
   updateBuffered();
-  if (!unrecorded) return;
+  if (audio.seeking) {
+    lastTime = audio.currentTime;
+    return;
+  }
   // Only time actually heard counts: a seek is a jump, not listening.
   const step = audio.currentTime - lastTime;
   if (step > 0 && step < 2.5) listened += step;
   lastTime = audio.currentTime;
-  if (listened >= Math.min(RECORD_AFTER_SECONDS, duration.value || RECORD_AFTER_SECONDS)) {
+  if (
+    unrecorded &&
+    listened >= Math.min(RECORD_AFTER_SECONDS, duration.value || RECORD_AFTER_SECONDS)
+  ) {
+    reportListening("progress", listened, duration.value);
     recordPlay(unrecorded);
     unrecorded = null;
   }
@@ -852,7 +862,23 @@ audio.addEventListener("loadedmetadata", () => {
   }
 });
 
+audio.addEventListener("seeking", () => {
+  if (
+    audio.loop &&
+    duration.value > 0 &&
+    lastTime >= duration.value - 0.6 &&
+    audio.currentTime < 0.6
+  ) {
+    reportListening("end", listened, duration.value);
+    listened = 0;
+    unrecorded = currentSong.value;
+  }
+});
+audio.addEventListener("seeked", () => {
+  lastTime = audio.currentTime;
+});
 audio.addEventListener("playing", () => {
+  if (currentSong.value?.recordingId) beginListening(currentSong.value, listened);
   isLoading.value = false;
   isPlaying.value = true;
   // It plays again: a later expiry deserves its own retry.
@@ -864,6 +890,7 @@ audio.addEventListener("play", () => {
   isPlaying.value = true;
 });
 audio.addEventListener("pause", () => {
+  if (listened >= 10) reportListening("progress", listened, duration.value);
   isPlaying.value = false;
   pausedAt = Date.now();
   savePlaybackState();
@@ -921,6 +948,7 @@ audio.addEventListener("ended", () => {
       return;
     }
   }
+  reportListening(audio.currentTime < length - 3 ? "stop" : "end", listened, duration.value);
   if (repeatMode.value === "one") return;
   if (currentIndex.value < queue.value.length - 1 || repeatMode.value === "all") {
     next();

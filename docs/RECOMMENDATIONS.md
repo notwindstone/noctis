@@ -291,12 +291,40 @@ embeddings need.
 - **"Play from your own account"** spreads the load: streams come from each user's own
   quota, not the server's.
 
+## Personal ranking
+
+Noctis collects elapsed playback for server songs while signed in. A listening event
+has one ID across progress reports and its final stop, skip or end. The first ten seconds
+or 90% of a short song count as one play. Seeking ahead adds no listening time.
+Turning on **Pause history** discards the active event on the client and stops new
+reports. Already submitted history stays on the server. Delivery is best effort.
+OpenSubsonic scrobbles count as plays without duration or skip data.
+
+The server builds an account profile on demand from likes, ratings, saved recordings,
+albums, followed artists, the latest 300 plays and the latest 300 listening events.
+Hearing at least 90% boosts a track. A skip before 30 seconds and before 40% of
+the track reduces its weight. Repeated signals have diminishing influence.
+
+For You combines artist, genre and tag weights with co-listening on this server.
+It excludes recordings from the last ten plays. Song radio instead excludes the seed
+and adds similarity to its artists, genre, tags and year. The server picks one listing
+per recording, prefers saved editions and reduces repetition of artists and albums.
+A new listener gets a randomized selection. Hidden recordings and blocked artists
+(including credited collaborators) are filtered again after plugin hooks. The result
+can be empty. The optional HTTP model still receives the candidate and history
+format above.
+
+Likes and album or artist stars use OpenSubsonic. Recording saves and exclusions follow
+the listing’s current recording identity. Server source choices sync per listing.
+Personal service and device choices stay local. Imports use only the IDs of loaded
+likes from a service after confirmation. The server matches providers by `clientService`
+and skips missing or ambiguous matches. Existing saved editions take priority.
+
 ## What's there now
 
 - **Catalog:** release listings linked to recordings, provider sources and tags per song
   (`Noctis.catalog.setTags`).
-- **Built-in candidates** — co-listening, then shared artist, genre, tags and era, then
-  random songs (`apps/server/src/catalog/recommend.ts`).
+- **Built-in candidates** — [personal ranking](#personal-ranking) in `apps/server/src/catalog/personal.ts`.
 - **Recommendation API:** `/api/noctis/v1/recommendations`, which also backs OpenSubsonic's
   `getSimilarSongs2`.
 - **Hooks:** `onRecommend` (adjust or replace) and `onSources`.

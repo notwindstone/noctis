@@ -37,6 +37,7 @@ export const STATION_SECONDS = 12 * 3600;
 export const isStation = (song: Pick<Song, "duration">) => (song.duration ?? 0) >= STATION_SECONDS;
 
 export interface Song {
+  recordingId?: string;
   type: "song";
   /** Service id; undefined = YouTube Music. */
   source?: string;

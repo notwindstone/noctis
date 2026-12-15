@@ -10,7 +10,16 @@ export interface JobInput {
   completed?: number;
 }
 
+export interface GroupSchedule {
+  preferredBucket?: string;
+  indexSuffix: string;
+  updateOrigin: string;
+  refresh: "index" | "item" | null;
+}
+
 export interface Job {
+  rescan: boolean;
+  origin: string | null;
   key: string;
   lease: string;
   priority: number;
@@ -53,18 +62,48 @@ export class PluginJobs {
     minPriority = 0,
     leaseMs = 120_000,
     preferBackground = false,
+    schedule?: GroupSchedule,
   ): Promise<Job | undefined> {
     const now = Date.now();
     return this.sql.begin(async tx => {
+      // Skip the bucket scan when the worker only polls for interactive jobs.
+      const policy = minPriority === 0 ? schedule : undefined;
+      const groups = policy
+        ? tx`
+        LEFT JOIN (
+          SELECT bucket, max(completed) AS latest,
+            bool_or((right(key, char_length(${policy.indexSuffix}::text))=${policy.indexSuffix})) AS indexed
+          FROM plugin_jobs WHERE plugin=${this.plugin} AND completed IS NOT NULL GROUP BY bucket
+        ) progress ON progress.bucket=j.bucket
+      `
+        : tx``;
+      const order = policy
+        ? tx`
+        CASE
+          WHEN j.completed IS NULL AND j.origin=${policy.updateOrigin} THEN 0
+          WHEN j.completed IS NOT NULL AND (right(j.key, char_length(${policy.indexSuffix}::text))=${policy.indexSuffix})=${policy.refresh === "index"}
+            AND ${policy.refresh !== null} THEN 1
+          WHEN j.completed IS NULL AND j.bucket=${policy.preferredBucket ?? null} THEN 2
+          WHEN j.completed IS NULL AND progress.indexed THEN 3
+          WHEN j.completed IS NULL AND progress.latest IS NOT NULL THEN 4
+          WHEN j.completed IS NOT NULL AND (right(j.key, char_length(${policy.indexSuffix}::text))=${policy.indexSuffix}) THEN 5
+          WHEN j.completed IS NOT NULL THEN 7
+          ELSE 6
+        END,
+        CASE WHEN j.completed IS NULL THEN progress.latest END DESC NULLS LAST,
+        CASE WHEN j.completed IS NOT NULL THEN j.due END,
+      `
+        : tx``;
       const [job] = await tx<Job[]>`WITH candidate AS (
         SELECT j.key FROM plugin_jobs j LEFT JOIN plugin_job_groups g USING(plugin,bucket)
+        ${groups}
         WHERE j.plugin=${this.plugin} AND NOT j.failed AND j.due<=${now}
           AND j.priority>=${minPriority} AND (j.lease IS NULL OR j.expires<=${now})
-        ORDER BY (${preferBackground} AND j.priority=0) DESC, j.priority DESC, g.served ASC NULLS FIRST, j.due, j.key
+        ORDER BY (${preferBackground} AND j.priority=0) DESC, j.priority DESC, ${order} g.served ASC NULLS FIRST, j.due, j.key
         LIMIT 1 FOR UPDATE OF j SKIP LOCKED)
         UPDATE plugin_jobs j SET lease=gen_random_uuid(),expires=${now + leaseMs}
         FROM candidate WHERE j.plugin=${this.plugin} AND j.key=candidate.key
-        RETURNING j.key,j.bucket,j.lease,j.priority,j.attempts`;
+        RETURNING j.key,j.bucket,j.origin,j.lease,j.priority,j.attempts,(j.completed IS NOT NULL) AS rescan`;
       if (job)
         await tx`INSERT INTO plugin_job_groups VALUES (${this.plugin},${job.bucket},${now})
         ON CONFLICT(plugin,bucket) DO UPDATE SET served=EXCLUDED.served`;

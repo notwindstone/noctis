@@ -6,6 +6,7 @@ import { itemKey, sourceOf, type Song, type StreamInfo } from "./models";
 import { request } from "./services/api";
 import { services } from "./services/registry";
 import { persisted } from "./storage";
+import { canPersonal, sourceChoice, changePreference } from "./subsonic/personal";
 
 /**
  * "Play from": where a song's audio comes from.
@@ -169,15 +170,22 @@ const choices = persisted<Record<string, string>>(
   value => typeof value === "object" && value !== null && !Array.isArray(value),
 );
 
+function serverOption(id: string | null) {
+  return id === null || id === "default" || id.startsWith("server:");
+}
+
 export function chosenOption(song: Song): string | null {
-  return choices.value[itemKey(song)] ?? null;
+  const local = choices.value[itemKey(song)] ?? null;
+  return canPersonal(song) && serverOption(local) ? sourceChoice(song.id) : local;
 }
 
 /** `null` forgets the choice: the song follows the preference again. */
 export function chooseOption(song: Song, id: string | null) {
   const next = { ...choices.value };
   delete next[itemKey(song)];
-  if (id !== null) next[itemKey(song)] = id;
+  if (canPersonal(song) && serverOption(id))
+    void changePreference("source", song.id, id !== null, id ?? undefined);
+  else if (id !== null) next[itemKey(song)] = id;
   // Oldest first (insertion order): drop the oldest past the limit.
   const keys = Object.keys(next);
   for (const key of keys.slice(0, Math.max(0, keys.length - MAX_CHOICES))) delete next[key];

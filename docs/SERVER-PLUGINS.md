@@ -189,6 +189,10 @@ a bucket for fair scheduling, priority and origin. Claim a lease before processi
 during long imports and finish with the processed count and next rescan time. Release failed
 jobs with a message and optional retry time. See [the API](../apps/server/src/plugins/jobs.ts)
 and [Bandcamp](../examples/plugins/server/bandcamp-indexer/src/server.ts) for usage.
+The optional fourth argument to `jobs.claim` lets a crawler prefer a bucket, identify
+index pages by key suffix, prioritize new jobs from an update origin and reserve a turn
+for due index or item refreshes. Without it, claims rotate across buckets as before.
+A claimed job includes its `origin` and a `rescan` flag.
 OpenSubsonic search and artist requests can opt into `noctisProgressive`. While
 `noctisIndexing` is true, use `noctisRefresh` to check for results without starting another
 lookup. `noctisLocal` suppresses connected indexer lookups.
@@ -305,7 +309,7 @@ OpenSubsonic has no recommendation API beyond `getSimilarSongs` and `getTopSongs
 recommendations live at `GET /api/noctis/v1/recommendations?seed=&limit=&context=`. They also
 back `getSimilarSongs2`.
 
-The server uses co-listening, shared artist, genre, tags, era and random songs. An
+The server uses [personal ranking](RECOMMENDATIONS.md#personal-ranking). Hidden recordings and blocked artists are excluded after hooks. An
 [optional HTTP model](RECOMMENDATIONS.md#connect-a-model-today) ranks distinct recordings. Today a plugin can change it with `onRecommend`, and set tags
 with `catalog.setTags`.
 
@@ -384,6 +388,10 @@ The design for what comes next is in [RECOMMENDATIONS.md](RECOMMENDATIONS.md):
 | `GET /api/noctis/v1/handshake`, `/plugins`, `/plugins/:id/client.noctis` | Plugin negotiation. |
 | `POST /api/noctis/v1/auth/login`, `/register`, `/logout`; `GET /api/noctis/v1/me` | Sessions. |
 | `GET /api/noctis/v1/songs/:id/sources`, `POST /api/noctis/v1/sources` | "Play from": every source of one song, or of up to 200. |
+| `GET /api/noctis/v1/library` | Signed-in account with `library.read`. Returns shelves, likes, preferences, profile, recent history and statistics. |
+| `POST /api/noctis/v1/library` | Requires `annotate`. Send `{kind,id,enabled,choice?}`. Kinds are `save`, `album`, `follow`, `dislike`, `block` and `source`. Use a song ID for recording preferences and `default` or `server:<source key>` for a source choice. |
+| `POST /api/noctis/v1/library/import` | Requires `annotate`. Send `{service,ids}` with up to 500 external track IDs. Returns `{added}`. Providers must declare a matching `clientService`. |
+| `POST /api/noctis/v1/listening` | Requires `annotate`. Send `{eventId,songId,heard,duration,outcome}` with cumulative seconds. Reuse the event ID across `progress` reports until `skip`, `stop` or `end`. |
 | `GET /api/noctis/v1/recommendations` | `?seed=<song id>&limit=&context=` |
 | `GET /api/noctis/v1/providers`, `GET`/`POST /api/noctis/v1/scan` | Providers; library scans. |
 | `/api/noctis/v1/admin/…` | Users, groups, permissions. |

@@ -35,6 +35,13 @@ import {
 import { getAlbum, getPlaylist, shareLink } from "../services/api";
 import { notify } from "../snackbar";
 import {
+  savedEdition,
+  changePreference,
+  canPersonal,
+  contains,
+  togglePreference,
+} from "../subsonic/personal";
+import {
   closePlayer,
   confirm,
   openPlayer,
@@ -85,6 +92,18 @@ export function linkFor(item: Item): string {
 }
 
 function registerBuiltInActions() {
+  for (const kind of ["save", "dislike", "album", "follow", "block"] as const) {
+    registerAction<MenuContext>(
+      "personal." + kind,
+      async ({ item }) => togglePreference(kind, item),
+      OWNER,
+    );
+  }
+  registerAction<MenuContext<Song>>(
+    "personal.edition",
+    ({ item }) => changePreference("save", item.id, true),
+    OWNER,
+  );
   /* Play from */
   registerAction<MenuContext<Song>>(
     "song.playFrom",
@@ -107,9 +126,9 @@ function registerBuiltInActions() {
   registerAction<MenuContext<Song>>(
     "song.like",
     async ({ item, handlers }) => {
-      const wasLiked = isLiked(item.id);
+      const wasLiked = isLiked(item.id, item.source);
       await toggleLike(item);
-      if (isLiked(item.id) !== wasLiked)
+      if (isLiked(item.id, item.source) !== wasLiked)
         handlers.success(wasLiked ? "Removed from liked songs" : "Added to liked songs");
     },
     OWNER,
@@ -367,6 +386,25 @@ const collection = (kind: "album" | "playlist"): ActionEntry<MenuContext<Album |
 const isPlaying = (item: Song) =>
   currentSong.value?.id === item.id && currentSong.value?.source === item.source;
 
+function personalEntry(
+  kind: "save" | "dislike" | "album" | "follow" | "block",
+  add: string,
+  remove: string,
+): ActionEntry<MenuContext> {
+  return {
+    group: "library",
+    id: "personal-" + kind,
+    action: "personal." + kind,
+    visible: ({ item }) => canPersonal(item),
+    label: ({ item }) => (contains(kind, item) ? remove : add),
+    icon: ({ item }) => {
+      if (kind === "block" || kind === "dislike") return "block";
+      return contains(kind, item) ? "check" : "add";
+    },
+    filled: ({ item }) => contains(kind, item),
+  };
+}
+
 function defineBuiltInEntries() {
   const song: ActionEntry<MenuContext<Song>>[] = [
     // In the player's menu (the song that's playing): where its audio comes from.
@@ -412,10 +450,21 @@ function defineBuiltInEntries() {
       group: "library",
       id: "like",
       icon: "favorite",
-      label: ({ item }) => (isLiked(item.id) ? "Remove from liked songs" : "Like"),
-      filled: ({ item }) => isLiked(item.id),
+      label: ({ item }) => (isLiked(item.id, item.source) ? "Remove from liked songs" : "Like"),
+      filled: ({ item }) => isLiked(item.id, item.source),
       action: "song.like",
     },
+    {
+      id: "personal-edition",
+      icon: "album",
+      group: "library",
+      label: "Use this edition",
+      action: "personal.edition",
+      visible: ({ item }) =>
+        canPersonal(item) && contains("save", item) && savedEdition(item) !== item.id,
+    },
+    personalEntry("save", "Save recording", "Remove saved recording"),
+    personalEntry("dislike", "Don’t recommend this song", "Allow in recommendations"),
     {
       group: "library",
       id: "download",
@@ -488,6 +537,7 @@ function defineBuiltInEntries() {
 
   const album: ActionEntry<MenuContext<Album>>[] = [
     ...collection("album"),
+    personalEntry("album", "Save album", "Remove saved album"),
     {
       group: "go",
       id: "go-to-artist",
@@ -547,6 +597,8 @@ function defineBuiltInEntries() {
   ];
 
   const artist: ActionEntry<MenuContext>[] = [
+    personalEntry("follow", "Follow artist", "Unfollow artist"),
+    personalEntry("block", "Don’t recommend this artist", "Allow in recommendations"),
     { id: "open", icon: "artist", label: "Open artist", action: "artist.open", group: "go" },
     {
       id: "copy-link",

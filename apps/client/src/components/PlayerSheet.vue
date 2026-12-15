@@ -426,7 +426,9 @@ const isStationNow = computed(
     duration.value >= STATION_SECONDS,
 );
 
-const liked = computed(() => (currentSong.value ? isLiked(currentSong.value.id) : false));
+const liked = computed(() =>
+  currentSong.value ? isLiked(currentSong.value.id, currentSong.value.source) : false,
+);
 /* Chips under the controls come from the playerActions collection (src/plugins/actions.ts). */
 const chipStatus = ref<Record<string, "pending" | "success" | undefined>>({});
 

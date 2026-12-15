@@ -5,6 +5,8 @@ import path from "node:path";
 import { parseManifest, writePluginArchive } from "@noctis/plugin-core";
 
 import { crawlPage } from "../../../examples/plugins/server/bandcamp-indexer/src/bandcamp";
+import { scheduleFor } from "../../../examples/plugins/server/bandcamp-indexer/src/server";
+import { PluginJobs } from "../src/plugins/jobs";
 import { login, startTestServer, statusOf, type TestServer } from "./helpers";
 
 const EXAMPLE = path.join(import.meta.dir, "../../../examples/plugins/server/bandcamp-indexer");
@@ -270,9 +272,21 @@ test("keeps group punctuation, credits and label ownership separate and skips dr
   expect(hosted.displayArtist).toBe(credit);
   expect(await parse({ id: 9, name: group }, true)).toHaveLength(0);
   const links = Array.from({ length: 125 }, (_, n) => `<a href="/album/${n}">Release</a>`).join("");
-  const request = Object.assign(async () => new Response(links), { preconnect: fetch.preconnect });
+  const grid = JSON.stringify([
+    { page_url: "/album/1" },
+    { page_url: "/album/hidden" },
+    { page_url: "/track/extra" },
+    { page_url: "https://other.bandcamp.com/album/stray" },
+    { page_url: "/music" },
+  ]).replaceAll('"', "&quot;");
+  const request = Object.assign(
+    async () => new Response(`<ol data-client-items="${grid}">${links}</ol>`),
+    { preconnect: fetch.preconnect },
+  );
   const page = await crawlPage(ARTIST + "/music", signal, request);
-  expect(page.releases).toHaveLength(125);
+  expect(page.releases).toHaveLength(127);
+  expect(page.releases).toContain(ARTIST + "/album/hidden");
+  expect(page.releases).toContain(ARTIST + "/track/extra");
 });
 
 test("discovery finds an artist and a later rescan adds only the new release", async () => {
@@ -329,3 +343,42 @@ test("discovery finds an artist and a later rescan adds only the new release", a
     else process.env.BANDCAMP_DISCOVER = discover;
   }
 }, 15_000);
+
+test("Bandcamp finishes known groups before discovery and reserves slots for new releases", async () => {
+  const server = await startTestServer();
+  try {
+    const jobs = new PluginJobs(server.services.sql, "bandcamp-indexer");
+    const later = Date.now() + 86_400_000;
+    await jobs.enqueue([
+      { key: "new/album/a", bucket: "new", due: 0 },
+      { key: "partial/album/one", bucket: "partial", completed: 1, due: later },
+      { key: "partial/music", bucket: "partial" },
+      { key: "started/music", bucket: "started", completed: 2, due: later },
+      { key: "started/album/a", bucket: "started" },
+      { key: "started/album/b", bucket: "started" },
+      { key: "known/music", bucket: "known", completed: 1, due: 0 },
+      { key: "manual", bucket: "manual", priority: 2 },
+    ]);
+    async function take(turn: number, key: string, preferred?: string) {
+      const job = await jobs.claim(0, 120_000, false, scheduleFor(turn, preferred));
+      expect(job?.key).toBe(key);
+      await jobs.finish(job!, 1, later);
+      return job!;
+    }
+    await take(0, "manual");
+    await take(1, "started/album/a");
+    const refreshed = await take(4, "known/music");
+    expect(refreshed.rescan).toBe(true);
+    await jobs.enqueue([
+      { key: "known/album/update", bucket: "known", origin: scheduleFor(4).updateOrigin },
+    ]);
+    await take(5, "known/album/update");
+    await jobs.enqueue([{ key: "known/album/older", bucket: "known" }]);
+    await take(6, "started/album/b", "started");
+    await take(7, "known/album/older", "started");
+    await take(7, "partial/music");
+    await take(8, "new/album/a");
+  } finally {
+    await server.close();
+  }
+});

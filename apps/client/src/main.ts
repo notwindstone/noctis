@@ -24,6 +24,7 @@ import { definePluginSettings } from "./settings/plugins";
 import { defineServerSettings } from "./settings/server";
 import { notify } from "./snackbar";
 import { canUseServer } from "./subsonic/client";
+import { initPersonal } from "./subsonic/personal";
 import { attachServerService } from "./subsonic/service";
 import { initTheme } from "./theme";
 import { initTray } from "./tray";
@@ -74,6 +75,7 @@ document.addEventListener("contextmenu", event => {
 });
 
 // A signed-in server or guest is available before Home loads.
+initPersonal();
 if (serverUrl.value && canUseServer()) attachServerService();
 
 createApp(App).mount("#app");

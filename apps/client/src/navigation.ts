@@ -24,6 +24,7 @@ export type Route =
   | { name: "collection"; id: CollectionId }
   | { name: "library-playlists" }
   | { name: "library-artists" }
+  | { name: "personal-library"; shelf: import("./subsonic/personal").Shelf }
   | { name: "settings-page"; page: SettingsPage }
   | { name: "downloads-queue" };
 

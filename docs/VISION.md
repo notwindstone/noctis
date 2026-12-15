@@ -198,12 +198,15 @@ Storing music on the server and distributing it is piracy. Ideas so far:
 
 1. Review ambiguous credits and recordings as evidence becomes available. Preserve existing
    song IDs and distinguish live versions, remasters, collaborators and label ownership.
-2. Extend Bandcamp discovery with pagination, genre and tag feeds, new releases and
-   verified label and contributor links. Show coverage per artist and support targeted
+2. Bandcamp now reads embedded release grids, prioritizes new releases from discography
+   checks and finishes known sites first. Extend discovery with pagination, genre and tag
+   feeds and verified label and contributor links. Show coverage per artist and support targeted
    retries. Test rate limits, queue migration, long imports and automatic refresh of
    search and artist pages beyond the first batch.
-3. Build a personal library for saved recordings, chosen editions and preferred sources.
-   Keep stars, playlists and unavailable entries when the shared catalog changes.
+3. The server library now keeps saved editions, preferred server sources, follows,
+   history and exclusions per account. Extend exact-match imports with review for
+   unmatched tracks and playlist import. Test recommendation quality and latency on
+   large catalogs before adding more ranking signals.
 4. Evaluate ListenBrainz similarity and Spotify metadata access. Keep automatic SoundCloud
    indexing opt-in.
 5. Extend the optional HTTP ranker with a shared task contract, a provider registry,
